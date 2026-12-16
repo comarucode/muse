@@ -63,15 +63,16 @@ class PlayerMorph extends StatelessWidget {
                 );
               case PlayerPart.play:
                 return DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: white,
-                    shape: BoxShape.circle,
+                  decoration: ShapeDecoration(
+                    color: accent,
+                    shape: Skin.i.buttonBorder(mix(34, 62)),
                   ),
                   child: Center(
                     child: PlayPauseIcon(
                       waiting: player.waiting,
                       playing: player.playing,
-                      color: ink,
+                      color: onAccent,
+                      solid: true,
                       size: mix(15, 26.66),
                     ),
                   ),

@@ -307,18 +307,22 @@ class MiniPlayer extends StatelessWidget {
                         HapticFeedback.lightImpact();
                         player.toggle();
                       },
+                      // The one filled thing in the bar: it takes the accent,
+                      // the rest of the bar stays in the text colours.
                       child: SizedBox.square(
                         dimension: 34,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: white,
-                            shape: BoxShape.circle,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          decoration: ShapeDecoration(
+                            color: accent,
+                            shape: Skin.i.buttonBorder(34),
                           ),
                           child: Center(
                             child: PlayPauseIcon(
                               waiting: player.waiting,
                               playing: player.playing,
-                              color: ink,
+                              color: onAccent,
+                              solid: true,
                               size: 15,
                             ),
                           ),

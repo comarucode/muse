@@ -40,7 +40,7 @@ TextStyle type(
   final w = (weight + skin.weightShift).clamp(100, 900);
   return TextStyle(
     fontFamily: skin.family,
-    fontSize: size * skin.textScale,
+    fontSize: size * skin.textScale * skin.fontScale,
     color: color ?? white,
     letterSpacing: spacing + skin.letterSpacing,
     height: height,

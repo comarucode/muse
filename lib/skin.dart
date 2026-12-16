@@ -97,7 +97,15 @@ const _keep = Object();
 
 /// The icon families the whole app can switch to at once.
 enum IconSet {
-  original('Muse'),
+  phosphorThin('Phosphor Thin'),
+  phosphorLight('Phosphor Light'),
+  phosphor('Phosphor'),
+  phosphorBold('Phosphor Bold'),
+  phosphorFill('Phosphor Fill'),
+  lucideLight('Lucide Light'),
+  lucide('Lucide'),
+  lucideBold('Lucide Bold'),
+  original('Классика'),
   material('Material'),
   outlined('Контур'),
   rounded('Мягкие'),
@@ -147,7 +155,7 @@ class Skin extends ChangeNotifier {
   double letterSpacing = 0;
 
   // Icons.
-  IconSet iconSet = IconSet.original;
+  IconSet iconSet = IconSet.phosphor;
   double iconScale = 1;
   bool animatedIcons = true;
   Map<String, IconLook> icons = {};
@@ -165,6 +173,9 @@ class Skin extends ChangeNotifier {
   // Planet.
   Color orbLight = const Color(0xFFFFFFFF), orbDark = const Color(0xFF000000);
   double orbBrightness = 1, orbSpeed = 1;
+
+  /// Index into [planetModels]; the shader draws a different body for each.
+  int planetModel = 0;
 
   // Motion and layout.
   double motion = 1;
@@ -188,20 +199,17 @@ class Skin extends ChangeNotifier {
       : const Color(0xFFFFFFFF);
 
   /// Font family for [type]; null means the system font.
-  String? get family => switch (font) {
-    'system' => null,
-    'serif' => 'serif',
-    'mono' => 'monospace',
-    'condensed' => 'sans-serif-condensed',
-    _ => font,
-  };
+  String? get family => font == 'system' ? null : font;
+
+  /// Wide faces are set a little smaller so lines keep their length.
+  double get fontScale => fontScales[font] ?? 1;
 
   double radius(double r) => r * panelRadius;
 
   // Persistence.
 
   Map<String, Object?> toJson({bool portable = false}) => {
-    'v': 1,
+    'v': 2,
     'bg': background.toARGB32(),
     'text': text.toARGB32(),
     'accent': accent.toARGB32(),
@@ -234,6 +242,7 @@ class Skin extends ChangeNotifier {
     'orbDark': orbDark.toARGB32(),
     'orbBright': orbBrightness,
     'orbSpeed': orbSpeed,
+    'planet': planetModel,
     'motion': motion,
     'intro': intro,
     'tabLabels': tabLabels,
@@ -261,13 +270,18 @@ class Skin extends ChangeNotifier {
     dimAlpha = number('dim', dimAlpha, .1, 1);
     faintAlpha = number('faint', faintAlpha, .05, 1);
     lineAlpha = number('line', lineAlpha, 0, .6);
-    if (data['font'] is String && fonts.containsKey(data['font'])) {
-      font = data['font'];
+    final asked = _legacyFonts[data['font']] ?? data['font'];
+    if (asked is String && fonts.containsKey(asked)) {
+      font = asked;
     }
     textScale = number('textScale', 1, .75, 1.4);
     weightShift = number('weight', 0, -300, 300).round();
     letterSpacing = number('spacing', 0, -1, 3);
-    iconSet = IconSet.values.asNameMap()[data['iconSet']] ?? IconSet.original;
+    iconSet = IconSet.values.asNameMap()[data['iconSet']] ?? IconSet.phosphor;
+    // Themes saved before the new sets kept the old default by accident.
+    if ((data['v'] as num? ?? 1) < 2 && iconSet == IconSet.original) {
+      iconSet = IconSet.phosphor;
+    }
     iconScale = number('iconScale', 1, .6, 1.6);
     animatedIcons = flag('animated', true);
     final list = data['icons'];
@@ -293,6 +307,7 @@ class Skin extends ChangeNotifier {
     orbDark = color('orbDark', orbDark);
     orbBrightness = number('orbBright', 1, .3, 2);
     orbSpeed = number('orbSpeed', 1, 0, 4);
+    planetModel = number('planet', 0, 0, planetModels.length - 1.0).round();
     motion = number('motion', 1, .25, 3);
     intro = flag('intro', true);
     tabLabels = flag('tabLabels', false);
@@ -317,7 +332,7 @@ class Skin extends ChangeNotifier {
     textScale = 1;
     weightShift = 0;
     letterSpacing = 0;
-    iconSet = IconSet.original;
+    iconSet = IconSet.phosphor;
     iconScale = 1;
     animatedIcons = true;
     icons = {};
@@ -334,6 +349,7 @@ class Skin extends ChangeNotifier {
     orbDark = const Color(0xFF000000);
     orbBrightness = 1;
     orbSpeed = 1;
+    planetModel = 0;
     motion = 1;
     intro = true;
     tabLabels = false;
@@ -465,7 +481,7 @@ class Skin extends ChangeNotifier {
         );
       } catch (_) {}
     }
-    if (data is! Map || data['v'] != 1) return false;
+    if (data is! Map || (data['v'] != 1 && data['v'] != 2)) return false;
     final keepImages = {
       for (final e in icons.entries)
         if (e.value.image != null) e.key: e.value.image,
@@ -499,7 +515,7 @@ class Skin extends ChangeNotifier {
 
   void clearIcons() {
     icons = {};
-    iconSet = IconSet.original;
+    iconSet = IconSet.phosphor;
     iconScale = 1;
     iconColor = null;
     _changed();
@@ -616,15 +632,51 @@ class Skin extends ChangeNotifier {
       };
 }
 
-/// Fonts offered in the editor, by key.
+/// Fonts offered in the editor, by family, with the name shown.
+/// All carry Cyrillic; the variable ones take any weight.
 const fonts = {
   'Onest': 'Onest',
+  'Unbounded': 'Unbounded',
+  'Manrope': 'Manrope',
+  'GolosText': 'Golos',
+  'Exo2': 'Exo 2',
+  'Jura': 'Jura',
+  'Comfortaa': 'Comfortaa',
+  'TenorSans': 'Tenor Sans',
+  'PlayfairDisplay': 'Playfair',
+  'Cormorant': 'Cormorant',
   'OldStandard': 'Old Standard',
+  'RussoOne': 'Russo One',
+  'PressStart2P': 'Press Start',
   'system': 'Системный',
-  'condensed': 'Узкий',
-  'serif': 'С засечками',
-  'mono': 'Моно',
 };
+
+const fontScales = {
+  'Unbounded': .88,
+  'RussoOne': .94,
+  'PressStart2P': .62,
+  'Cormorant': 1.12,
+  'Jura': 1.04,
+  'Comfortaa': .96,
+};
+
+/// Keys of fonts that were dropped, and what replaces them.
+const _legacyFonts = {
+  'condensed': 'Jura',
+  'serif': 'PlayfairDisplay',
+  'mono': 'PressStart2P',
+};
+
+/// Bodies the planet shader can draw, by index.
+const planetModels = [
+  'Сатурн',
+  'Луна',
+  'Глобус',
+  'Юпитер',
+  'Атом',
+  'Чёрная дыра',
+  'Пыль',
+];
 
 class SkinPreset {
   const SkinPreset(this.name, this.data);
@@ -637,9 +689,9 @@ class SkinPreset {
 }
 
 const presets = [
-  SkinPreset('Muse', {'v': 1}),
+  SkinPreset('Muse', {'v': 2}),
   SkinPreset('Полночь', {
-    'v': 1,
+    'v': 2,
     'bg': 0xFF060B1A,
     'panel': 0xFF0B1328,
     'text': 0xFFE8EEFF,
@@ -649,9 +701,12 @@ const presets = [
     'orbDark': 0xFF02040C,
     'glassColor': 0xFF9CC2FF,
     'glassTint': .04,
+    'font': 'Manrope',
+    'iconSet': 'phosphorLight',
+    'planet': 1,
   }),
   SkinPreset('Неон', {
-    'v': 1,
+    'v': 2,
     'bg': 0xFF07000F,
     'panel': 0xFF120022,
     'text': 0xFFFFFFFF,
@@ -662,11 +717,13 @@ const presets = [
     'orbDark': 0xFF0A0030,
     'glassColor': 0xFFFF2BD6,
     'glassTint': .06,
-    'font': 'condensed',
-    'weight': 100,
+    'font': 'Unbounded',
+    'weight': 0,
+    'iconSet': 'phosphorThin',
+    'planet': 4,
   }),
   SkinPreset('Матрица', {
-    'v': 1,
+    'v': 2,
     'bg': 0xFF000800,
     'panel': 0xFF001100,
     'text': 0xFF3DFF6E,
@@ -676,14 +733,15 @@ const presets = [
     'orbDark': 0xFF000800,
     'glassColor': 0xFF3DFF6E,
     'glassTint': .03,
-    'font': 'mono',
     'coverRadius': 0.0,
     'panelRadius': 0.3,
     'buttonShape': 'square',
-    'iconSet': 'sharp',
+    'font': 'Jura',
+    'iconSet': 'lucide',
+    'planet': 2,
   }),
   SkinPreset('Сепия', {
-    'v': 1,
+    'v': 2,
     'bg': 0xFF1A130C,
     'panel': 0xFF241A10,
     'text': 0xFFF3E3C8,
@@ -691,11 +749,13 @@ const presets = [
     'coverTone': 'sepia',
     'orbLight': 0xFFF3D19C,
     'orbDark': 0xFF1A0F05,
-    'font': 'OldStandard',
     'glassColor': 0xFFF3E3C8,
+    'font': 'Cormorant',
+    'iconSet': 'phosphorLight',
+    'planet': 3,
   }),
   SkinPreset('Закат', {
-    'v': 1,
+    'v': 2,
     'bg': 0xFF140508,
     'panel': 0xFF22090D,
     'text': 0xFFFFE9E1,
@@ -705,11 +765,13 @@ const presets = [
     'orbDark': 0xFF3A0010,
     'glassColor': 0xFFFFB199,
     'glassTint': .04,
-    'iconSet': 'rounded',
     'buttonShape': 'squircle',
+    'font': 'Comfortaa',
+    'iconSet': 'phosphorBold',
+    'planet': 5,
   }),
   SkinPreset('Бумага', {
-    'v': 1,
+    'v': 2,
     'bg': 0xFFF4F1EA,
     'panel': 0xFFFFFFFF,
     'text': 0xFF151515,
@@ -720,12 +782,14 @@ const presets = [
     'line': .14,
     'glassColor': 0xFF000000,
     'glassTint': .03,
-    'iconSet': 'outlined',
     'orbLight': 0xFF151515,
     'orbDark': 0xFFF4F1EA,
+    'font': 'PlayfairDisplay',
+    'iconSet': 'lucideLight',
+    'planet': 0,
   }),
   SkinPreset('Лёд', {
-    'v': 1,
+    'v': 2,
     'bg': 0xFFEAF3FA,
     'panel': 0xFFF7FBFF,
     'text': 0xFF0D2233,
@@ -735,8 +799,10 @@ const presets = [
     'orbDark': 0xFFEAF3FA,
     'glassColor': 0xFF1C7CD6,
     'glassTint': .04,
-    'iconSet': 'rounded',
     'buttonShape': 'squircle',
+    'font': 'Exo2',
+    'iconSet': 'phosphor',
+    'planet': 6,
   }),
 ];
 

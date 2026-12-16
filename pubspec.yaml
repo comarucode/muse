@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.14.2
@@ -41,6 +41,8 @@ dependencies:
   audio_service: ^0.18.19
   audio_session: ^0.2.4
   flutter_cache_manager: ^3.6.0
+  phosphor_flutter: ^2.1.0
+  lucide_icons_flutter: ^4.0.5
 
 dev_dependencies:
   flutter_test:
@@ -81,6 +83,39 @@ flutter:
     - family: Onest
       fonts:
         - asset: assets/fonts/Onest.ttf
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded.ttf
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf
+    - family: GolosText
+      fonts:
+        - asset: assets/fonts/GolosText.ttf
+    - family: Comfortaa
+      fonts:
+        - asset: assets/fonts/Comfortaa.ttf
+    - family: Jura
+      fonts:
+        - asset: assets/fonts/Jura.ttf
+    - family: Exo2
+      fonts:
+        - asset: assets/fonts/Exo2.ttf
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay.ttf
+    - family: Cormorant
+      fonts:
+        - asset: assets/fonts/Cormorant.ttf
+    - family: TenorSans
+      fonts:
+        - asset: assets/fonts/TenorSans.ttf
+    - family: RussoOne
+      fonts:
+        - asset: assets/fonts/RussoOne.ttf
+    - family: PressStart2P
+      fonts:
+        - asset: assets/fonts/PressStart2P.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

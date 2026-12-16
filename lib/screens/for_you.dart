@@ -58,7 +58,7 @@ class ForYou extends StatelessWidget {
                           height: 36,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
-                            color: white,
+                            color: accent,
                             borderRadius: BorderRadius.circular(18),
                           ),
                           child: Row(
@@ -67,12 +67,13 @@ class ForYou extends StatelessWidget {
                               MIcon(
                                 CupertinoIcons.play_fill,
                                 size: 13,
-                                color: ink,
+                                color: onAccent,
+                                keepColor: true,
                               ),
                               const SizedBox(width: 6),
                               Text(
                                 'Слушать всё',
-                                style: type(13, weight: 650, color: ink),
+                                style: type(13, weight: 650, color: onAccent),
                               ),
                             ],
                           ),

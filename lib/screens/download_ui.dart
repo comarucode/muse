@@ -365,14 +365,19 @@ class DownloadSettings extends StatelessWidget {
                     height: 23,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: selected ? white : Colors.transparent,
+                      color: selected ? accent : Colors.transparent,
                       border: Border.all(
-                        color: selected ? white : faint,
+                        color: selected ? accent : faint,
                         width: 1.5,
                       ),
                     ),
                     child: selected
-                        ? MIcon(CupertinoIcons.check_mark, size: 15, color: ink)
+                        ? MIcon(
+                            CupertinoIcons.check_mark,
+                            size: 15,
+                            color: onAccent,
+                            keepColor: true,
+                          )
                         : null,
                   ),
                 ],

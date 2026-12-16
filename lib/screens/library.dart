@@ -560,16 +560,17 @@ class _LikedCard extends StatelessWidget {
                     depth: 0.12,
                     onTap: onPlay,
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: white,
-                        shape: BoxShape.circle,
+                      decoration: ShapeDecoration(
+                        color: accent,
+                        shape: Skin.i.buttonBorder(46),
                       ),
                       child: SizedBox.square(
                         dimension: 46,
                         child: MIcon(
                           CupertinoIcons.play_fill,
                           size: 20,
-                          color: ink,
+                          color: onAccent,
+                          keepColor: true,
                         ),
                       ),
                     ),
@@ -940,8 +941,8 @@ class PlaylistControls extends StatelessWidget {
                   height: 54,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: white,
-                    borderRadius: BorderRadius.circular(30),
+                    color: accent,
+                    borderRadius: BorderRadius.circular(Skin.i.radius(30)),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: FittedBox(
@@ -949,7 +950,12 @@ class PlaylistControls extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        PlayPauseIcon(playing: false, size: 21, color: ink),
+                        PlayPauseIcon(
+                          playing: false,
+                          size: 21,
+                          color: onAccent,
+                          solid: true,
+                        ),
                         const SizedBox(width: 9),
                         Text(
                           'Слушать',
@@ -957,7 +963,7 @@ class PlaylistControls extends StatelessWidget {
                             17,
                             weight: 700,
                             spacing: -.45,
-                            color: ink,
+                            color: onAccent,
                           ),
                         ),
                       ],

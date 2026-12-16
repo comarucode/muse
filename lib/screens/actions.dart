@@ -299,12 +299,12 @@ class _SleepState extends State<_SleepPanel> {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: white,
+                color: accent,
                 borderRadius: BorderRadius.circular(28),
               ),
               child: Text(
                 'Запустить на $minutes мин',
-                style: type(16, weight: 650, color: ink),
+                style: type(16, weight: 650, color: onAccent),
               ),
             ),
           ),

@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'glyph_table.dart';
+import 'glyph_table_extra.dart';
 import 'skin.dart';
 
 /// One icon of the app that can be restyled.
@@ -433,7 +434,174 @@ late final Map<String, Glyph> _glyphs = {
   for (final g in materialCatalog) g.key: g,
 };
 
-Glyph? glyph(String key) => _glyphs[key];
+Map<String, int> _codes(String table) => {
+  for (final part in table.split(';'))
+    if (part.isNotEmpty)
+      part.substring(0, part.indexOf(':')): int.parse(
+        part.substring(part.indexOf(':') + 1),
+        radix: 16,
+      ),
+};
+
+late final Map<String, int> _phosphor = _codes(phosphorGlyphs);
+late final Map<String, int> _lucide = _codes(lucideGlyphs);
+
+/// Weights of the two modern families, by key prefix.
+const phosphorStyles = {
+  'pt': 'PhosphorThin',
+  'pl': 'PhosphorLight',
+  'p': 'PhosphorRegular',
+  'pb': 'PhosphorBold',
+  'pf': 'PhosphorFill',
+};
+const lucideStyles = {'ll': 'Lucide200', 'l': 'Lucide400', 'lb': 'Lucide600'};
+
+IconData _phosphorData(int cp, String family) =>
+    IconData(cp, fontFamily: family, fontPackage: 'phosphor_flutter');
+
+IconData _lucideData(int cp, String family) =>
+    IconData(cp, fontFamily: family, fontPackage: 'lucide_icons_flutter');
+
+/// Every Phosphor or Lucide glyph in one weight, for the picker.
+List<Glyph> modernCatalog(String prefix) {
+  final phosphor = phosphorStyles[prefix];
+  final table = phosphor != null ? _phosphor : _lucide;
+  final family = phosphor ?? lucideStyles[prefix]!;
+  return [
+    for (final e in table.entries)
+      Glyph(
+        '$prefix:${e.key}',
+        e.key,
+        phosphor != null
+            ? _phosphorData(e.value, family)
+            : _lucideData(e.value, family),
+      ),
+  ];
+}
+
+Glyph? glyph(String key) {
+  final known = _glyphs[key];
+  if (known != null) return known;
+  final i = key.indexOf(':');
+  if (i < 0) return null;
+  final prefix = key.substring(0, i), name = key.substring(i + 1);
+  final phosphor = phosphorStyles[prefix];
+  if (phosphor != null) {
+    final cp = _phosphor[name];
+    return cp == null ? null : Glyph(key, name, _phosphorData(cp, phosphor));
+  }
+  final lucide = lucideStyles[prefix];
+  if (lucide != null) {
+    final cp = _lucide[name];
+    return cp == null ? null : Glyph(key, name, _lucideData(cp, lucide));
+  }
+  return null;
+}
+
+/// Phosphor and Lucide names for each app icon.
+const _modern = <String, (String, String)>{
+  'play': ('play', 'play'),
+  'pause': ('pause', 'pause'),
+  'next': ('skipForward', 'skipForward'),
+  'previous': ('skipBack', 'skipBack'),
+  'heart': ('heart', 'heart'),
+  'heart_fill': ('heart', 'heart'),
+  'shuffle': ('shuffle', 'shuffle'),
+  'repeat': ('repeat', 'repeat'),
+  'lyrics': ('quotes', 'messageSquareQuote'),
+  'lyrics_fill': ('quotes', 'messageSquareQuote'),
+  'shp': ('images', 'images'),
+  'silk': ('sparkle', 'sparkles'),
+  'sleep': ('moon', 'moon'),
+  'sleep_on': ('moonStars', 'moonStar'),
+  'more': ('dotsThree', 'ellipsis'),
+  'queue': ('queue', 'listMusic'),
+  'collapse': ('caretDown', 'chevronDown'),
+  'drag': ('list', 'gripHorizontal'),
+  'mute': ('speakerSlash', 'volumeX'),
+  'quiet': ('speakerLow', 'volume1'),
+  'loud': ('speakerHigh', 'volume2'),
+  'dim_less': ('sunDim', 'sunDim'),
+  'dim_more': ('sun', 'sun'),
+  'layers': ('stack', 'layers'),
+  'equalizer': ('slidersHorizontal', 'slidersHorizontal'),
+  'home': ('house', 'house'),
+  'home_fill': ('house', 'house'),
+  'search': ('magnifyingGlass', 'search'),
+  'library': ('vinylRecord', 'libraryBig'),
+  'library_fill': ('vinylRecord', 'libraryBig'),
+  'back': ('caretLeft', 'chevronLeft'),
+  'forward': ('caretRight', 'chevronRight'),
+  'close': ('x', 'x'),
+  'close_circle': ('xCircle', 'circleX'),
+  'settings': ('gearSix', 'settings'),
+  'link': ('arrowUpRight', 'arrowUpRight'),
+  'add': ('plus', 'plus'),
+  'add_circle': ('plusCircle', 'circlePlus'),
+  'added': ('checkCircle', 'circleCheck'),
+  'playlist': ('playlist', 'listMusic'),
+  'note': ('musicNote', 'music'),
+  'play_next': ('arrowBendDownRight', 'listStart'),
+  'append': ('listPlus', 'listEnd'),
+  'artist': ('microphoneStage', 'micVocal'),
+  'wave': ('radio', 'radio'),
+  'waveform': ('waveform', 'audioWaveform'),
+  'globe': ('globe', 'globe'),
+  'share': ('shareNetwork', 'share2'),
+  'lock': ('lock', 'lock'),
+  'clear': ('x', 'x'),
+  'download': ('downloadSimple', 'download'),
+  'downloads': ('cloudArrowDown', 'circleArrowDown'),
+  'retry': ('arrowClockwise', 'rotateCw'),
+  'refresh': ('arrowsClockwise', 'refreshCw'),
+  'delete': ('trash', 'trash2'),
+  'check': ('check', 'check'),
+  'checkmark': ('check', 'check'),
+  'wifi': ('wifiHigh', 'wifi'),
+  'cellular': ('cellSignalFull', 'signal'),
+  'phone': ('deviceMobile', 'smartphone'),
+  'sd': ('simCard', 'memoryStick'),
+  'photo': ('image', 'image'),
+  'info': ('info', 'info'),
+  'palette': ('palette', 'palette'),
+};
+
+/// States that read as "on" or as the main action: drawn solid in the line
+/// sets too, so a liked heart still differs from an empty one.
+const _solid = {
+  'play',
+  'pause',
+  'next',
+  'previous',
+  'heart_fill',
+  'home_fill',
+  'library_fill',
+  'lyrics_fill',
+  'sleep_on',
+};
+
+const _morphing = {'play', 'pause', 'next', 'previous', 'heart', 'heart_fill'};
+
+IconData? _modernGlyph(String id, IconSet set) {
+  final names = _modern[id];
+  if (names == null) return null;
+  final solid = _solid.contains(id);
+  final prefix = switch (set) {
+    IconSet.phosphorThin => solid ? 'pf' : 'pt',
+    IconSet.phosphorLight => solid ? 'pf' : 'pl',
+    IconSet.phosphor => solid ? 'pf' : 'p',
+    IconSet.phosphorBold => solid ? 'pf' : 'pb',
+    IconSet.phosphorFill => 'pf',
+    // Lucide has no filled shapes: the solid ones come from Phosphor.
+    IconSet.lucideLight => solid ? 'pf' : 'll',
+    IconSet.lucide => solid ? 'pf' : 'l',
+    IconSet.lucideBold => solid ? 'pf' : 'lb',
+    _ => null,
+  };
+  if (prefix == null) return null;
+  final name = phosphorStyles.containsKey(prefix) ? names.$1 : names.$2;
+  return glyph('$prefix:$name')?.data;
+}
 
 /// The same Material icon in the style of [set], if the font has it.
 IconData? _styled(String base, IconSet set) {
@@ -446,6 +614,13 @@ IconData? _styled(String base, IconSet set) {
   return (_glyphs['m:$base$suffix'] ?? _glyphs['m:$base'])?.data;
 }
 
+/// How [id] looks in [set], for previews of sets not chosen yet.
+IconData? glyphIn(String id, IconSet set) {
+  final original = _byId[id]?.glyph;
+  if (set == IconSet.original) return original;
+  return _modernGlyph(id, set) ?? _styled(_byId[id]!.material, set) ?? original;
+}
+
 /// The glyph an icon of the app shows now, ignoring per-icon pictures.
 IconData? skinGlyph(IconData? original, {String? id}) {
   id ??= idOf(original);
@@ -455,15 +630,17 @@ IconData? skinGlyph(IconData? original, {String? id}) {
   if (look.glyph != null) return glyph(look.glyph!)?.data ?? original;
   final set = skin.iconSet;
   if (set == IconSet.original) return original;
-  return _styled(_byId[id]!.material, set) ?? original;
+  return _modernGlyph(id, set) ?? _styled(_byId[id]!.material, set) ?? original;
 }
 
 /// Whether the painted, animated version of [id] should give way to a glyph.
 bool replaced(String id) {
   final skin = Skin.i;
+  // Play, skip and the heart morph as they change, so they stay drawn over
+  // any set while animations are on; the rest follow the set.
   return skin.look(id).replaces ||
       !skin.animatedIcons ||
-      skin.iconSet != IconSet.original;
+      (skin.iconSet != IconSet.original && !_morphing.contains(id));
 }
 
 /// Colour for an icon: the skin's icon colour or the per-icon one, keeping

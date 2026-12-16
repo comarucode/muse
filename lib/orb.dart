@@ -11,10 +11,13 @@ import 'skin.dart';
 /// It has no frame: it floats on the page itself. It turns on its own, faster
 /// while [lively], and follows the scroll.
 class Orb extends StatefulWidget {
-  const Orb({super.key, this.lively = false});
+  const Orb({super.key, this.lively = false, this.model});
 
   /// Set while the wave is playing.
   final bool lively;
+
+  /// Which body to draw; the skin's choice when null.
+  final int? model;
 
   static ui.FragmentProgram? _program;
 
@@ -143,6 +146,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
             Orb._program,
             _time,
             _scroll,
+            widget.model,
             Listenable.merge([_tick, _scroll]),
           ),
           child: const SizedBox.expand(),
@@ -275,11 +279,17 @@ const _zoom = 0.94;
 const _planet = 0.68;
 
 class _OrbPainter extends CustomPainter {
-  _OrbPainter(this.program, this.time, this.scroll, Listenable repaint)
-    : super(repaint: repaint);
+  _OrbPainter(
+    this.program,
+    this.time,
+    this.scroll,
+    this.model,
+    Listenable repaint,
+  ) : super(repaint: repaint);
   final ui.FragmentProgram? program;
   final _Time time;
   final ScrollPosition? scroll;
+  final int? model;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -301,7 +311,8 @@ class _OrbPainter extends CustomPainter {
       ..setFloat(6, time.touch.dx)
       ..setFloat(7, time.touch.dy)
       ..setFloat(8, time.pulse)
-      ..setFloat(9, time.press);
+      ..setFloat(9, time.press)
+      ..setFloat(10, (model ?? Skin.i.planetModel).toDouble());
     final recorder = ui.PictureRecorder();
     Canvas(recorder)
         .drawRect(Rect.fromLTWH(0, 0, pw, ph), Paint()..shader = shader);
@@ -319,5 +330,5 @@ class _OrbPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_OrbPainter old) => false;
+  bool shouldRepaint(_OrbPainter old) => old.model != model;
 }

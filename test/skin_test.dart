@@ -36,6 +36,49 @@ void main() {
     expect(materialCatalog.length, greaterThan(8000));
   });
 
+  test('Phosphor and Lucide sets cover every app icon', () {
+    for (final set in IconSet.values.where(
+      (s) => s.name.startsWith('phosphor') || s.name.startsWith('lucide'),
+    )) {
+      for (final a in appIcons) {
+        final g = glyphIn(a.id, set);
+        expect(
+          g?.fontPackage,
+          anyOf('phosphor_flutter', 'lucide_icons_flutter'),
+          reason: '${set.name} ${a.id}',
+        );
+      }
+    }
+    // A liked heart must not look like an empty one in a line set.
+    expect(
+      glyphIn('heart', IconSet.lucide),
+      isNot(glyphIn('heart_fill', IconSet.lucide)),
+    );
+    expect(modernCatalog('p').length, greaterThan(1400));
+    expect(modernCatalog('l').length, greaterThan(2000));
+    expect(glyph('pb:heart')?.data.fontFamily, 'PhosphorBold');
+  });
+
+  test('old themes map onto the new fonts, sets and planets', () {
+    expect(
+      Skin.i.import('{"v": 1, "font": "mono", "iconSet": "original"}'),
+      isTrue,
+    );
+    expect(Skin.i.font, 'PressStart2P');
+    expect(Skin.i.iconSet, IconSet.phosphor);
+    expect(Skin.i.planetModel, 0);
+    Skin.i.change((s) {
+      s.planetModel = 5;
+      s.font = 'Unbounded';
+    });
+    final code = Skin.i.export();
+    Skin.i.reset();
+    expect(Skin.i.import(code), isTrue);
+    expect(Skin.i.planetModel, 5);
+    expect(Skin.i.font, 'Unbounded');
+    expect(type(10).fontSize, closeTo(10 * fontScales['Unbounded']!, .001));
+  });
+
   test('palette getters follow the skin and keep dimmed alpha', () {
     Skin.i.change((s) {
       s.background = const Color(0xFFF4F1EA);
@@ -63,11 +106,14 @@ void main() {
   test('themes survive export and import, pictures stay local', () {
     Skin.i.change((s) {
       s.accent = const Color(0xFFFF2BD6);
-      s.font = 'mono';
+      s.font = 'Jura';
       s.iconSet = IconSet.rounded;
       s.hiddenButtons.add('silk');
     });
-    Skin.i.setLook('play', const IconLook(glyph: 'm:rocket_launch', scale: 1.4));
+    Skin.i.setLook(
+      'play',
+      const IconLook(glyph: 'm:rocket_launch', scale: 1.4),
+    );
     Skin.i.setLook('heart', const IconLook(image: 'icon-1.png'));
     final code = Skin.i.export();
     expect(code.contains('icon-1'), isFalse);
@@ -75,7 +121,7 @@ void main() {
     expect(Skin.i.accent, const Color(0xFFFFFFFF));
     expect(Skin.i.import(code), isTrue);
     expect(Skin.i.accent, const Color(0xFFFF2BD6));
-    expect(Skin.i.font, 'mono');
+    expect(Skin.i.font, 'Jura');
     expect(Skin.i.iconSet, IconSet.rounded);
     expect(Skin.i.hiddenButtons, {'silk'});
     expect(Skin.i.look('play').glyph, 'm:rocket_launch');
@@ -100,8 +146,11 @@ void main() {
       ),
     );
     Icon icon() => t.widget<Icon>(find.byType(Icon));
-    expect(icon().icon, CupertinoIcons.gear_alt);
-    Skin.i.setLook('settings', const IconLook(glyph: 'm:tune_rounded', scale: 2));
+    expect(icon().icon, glyphIn('settings', IconSet.phosphor));
+    Skin.i.setLook(
+      'settings',
+      const IconLook(glyph: 'm:tune_rounded', scale: 2),
+    );
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(icon().icon!.codePoint, Icons.tune_rounded.codePoint);

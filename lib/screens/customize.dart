@@ -34,20 +34,19 @@ class CustomizeScreen extends StatelessWidget {
       const _Presets(),
       const _Label('Настроить'),
       _Entry(
-        CupertinoIcons.paintbrush,
+        _menu('palette', 'palette'),
         'Цвета',
         'Фон, текст, акцент, панели',
         () => _open(context, const _ColorsPage()),
-        id: 'palette',
       ),
       _Entry(
-        CupertinoIcons.textformat,
+        _menu('textAa', 'type'),
         'Шрифт',
         '${fonts[Skin.i.font]} · ${(Skin.i.textScale * 100).round()}%',
         () => _open(context, const _TypePage()),
       ),
       _Entry(
-        CupertinoIcons.square_grid_2x2,
+        _menu('squaresFour', 'layoutGrid'),
         'Иконки',
         Skin.i.icons.isEmpty
             ? '${appIcons.length} ${_plural(appIcons.length, 'значок', 'значка', 'значков')}, набор ${Skin.i.iconSet.label}'
@@ -55,49 +54,65 @@ class CustomizeScreen extends StatelessWidget {
         () => _open(context, const _IconsPage()),
       ),
       _Entry(
-        CupertinoIcons.app,
+        _menu('deviceMobile', 'smartphone'),
         'Иконка приложения',
         'Как Muse выглядит на рабочем столе',
         () => _open(context, const _AppIconPage()),
       ),
       _Entry(
-        CupertinoIcons.circle_grid_hex,
+        _menu('shapes', 'shapes'),
         'Формы и обложки',
         'Скругления, кнопки, цвет обложек',
         () => _open(context, const _ShapesPage()),
       ),
       _Entry(
-        CupertinoIcons.drop,
+        _menu('drop', 'droplet'),
         'Стекло',
         'Размытие, оттенок, линза, блик',
         () => _open(context, const _GlassPage()),
       ),
       _Entry(
-        CupertinoIcons.globe,
+        _menu('planet', 'orbit'),
         'Планета',
-        'Цвета, яркость, скорость вращения',
+        '${planetModels[Skin.i.planetModel]} · цвета, скорость',
         () => _open(context, const _PlanetPage()),
       ),
       _Entry(
-        CupertinoIcons.slider_horizontal_below_rectangle,
+        _menu('sliders', 'slidersVertical'),
         'Плеер и навигация',
         'Какие кнопки видны, подписи вкладок',
         () => _open(context, const _LayoutPage()),
       ),
       _Entry(
-        CupertinoIcons.wind,
+        _menu('wind', 'wind'),
         'Анимации',
         'Скорость ×${_times(Skin.i.motion)}, заставка',
         () => _open(context, const _MotionPage()),
       ),
       _Entry(
-        CupertinoIcons.share,
+        _menu('shareNetwork', 'share2'),
         'Обмен и сброс',
         'Код темы, вставка, всё как было',
         () => _open(context, const _SharePage()),
       ),
     ],
   );
+}
+
+/// A menu glyph in the weight of the chosen set.
+IconData _menu(String phosphor, String lucide) {
+  final prefix = switch (Skin.i.iconSet) {
+    IconSet.phosphorThin => 'pt',
+    IconSet.phosphorLight => 'pl',
+    IconSet.phosphorBold => 'pb',
+    IconSet.phosphorFill => 'pf',
+    IconSet.lucideLight => 'll',
+    IconSet.lucide => 'l',
+    IconSet.lucideBold => 'lb',
+    _ => 'p',
+  };
+  final name = lucideStyles.containsKey(prefix) ? lucide : phosphor;
+  return glyph('$prefix:$name')!.data;
 }
 
 String _plural(int n, String one, String few, String many) {
@@ -189,11 +204,10 @@ class _Card extends StatelessWidget {
 }
 
 class _Entry extends StatelessWidget {
-  const _Entry(this.icon, this.title, this.subtitle, this.onTap, {this.id});
+  const _Entry(this.icon, this.title, this.subtitle, this.onTap);
   final IconData icon;
   final String title, subtitle;
   final VoidCallback onTap;
-  final String? id;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -221,9 +235,7 @@ class _Entry extends StatelessWidget {
                   color: accent.withValues(alpha: .14),
                   borderRadius: BorderRadius.circular(Skin.i.radius(12)),
                 ),
-                child: Center(
-                  child: MIcon(icon, id: id, size: 21, color: accent),
-                ),
+                child: Center(child: Icon(icon, size: 21, color: accent)),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -497,6 +509,129 @@ class _Chip extends StatelessWidget {
         style:
             style?.copyWith(color: on ? onAccent : white) ??
             type(14, weight: on ? 650 : 500, color: on ? onAccent : white),
+      ),
+    ),
+  );
+}
+
+/// A font by its own name, with a line of text set in it.
+class _FontTile extends StatelessWidget {
+  const _FontTile(this.font, {required this.on, required this.onTap});
+  final String font;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final family = font == 'system' ? null : font;
+    final scale = fontScales[font] ?? 1;
+    TextStyle face(double size, double weight, Color color) => TextStyle(
+      fontFamily: family,
+      fontSize: size * scale,
+      color: color,
+      fontWeight: FontWeight.values[(weight ~/ 100) - 1],
+      fontVariations: [FontVariation('wght', weight)],
+      height: 1.2,
+    );
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fonts[font]!,
+                    style: face(21, 700, on ? accent : white),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Ночной эфир, 128 BPM — громче!',
+                    style: face(14, 400, dim),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: on ? 1 : 0,
+              child: MIcon(
+                CupertinoIcons.check_mark,
+                id: 'checkmark',
+                color: accent,
+                size: 20,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An icon set with a row of app icons drawn in it.
+class _SetTile extends StatelessWidget {
+  const _SetTile(this.set, {required this.on, required this.onTap});
+  final IconSet set;
+  final bool on;
+  final VoidCallback onTap;
+
+  static const _sample = [
+    'play',
+    'heart',
+    'shuffle',
+    'search',
+    'download',
+    'settings',
+  ];
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () {
+      HapticFeedback.selectionClick();
+      onTap();
+    },
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 118,
+            child: Text(
+              set.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type(
+                14,
+                weight: on ? 700 : 500,
+                color: on ? accent : white,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final id in _sample)
+                  Icon(
+                    glyphIn(id, set),
+                    size: 19,
+                    color: on ? accent : tone(.82),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -834,26 +969,12 @@ class _TypePage extends StatelessWidget {
         const _Label('Гарнитура'),
         _Card(
           children: [
-            _Chips<String>(
-              values: fonts.keys.toList(),
-              selected: s.font,
-              label: (k) => fonts[k]!,
-              style: (k, on) {
-                final family = switch (k) {
-                  'system' => null,
-                  'serif' => 'serif',
-                  'mono' => 'monospace',
-                  'condensed' => 'sans-serif-condensed',
-                  _ => k,
-                };
-                return TextStyle(
-                  fontFamily: family,
-                  fontSize: 15,
-                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                );
-              },
-              onSelected: (k) => s.change((s) => s.font = k),
-            ),
+            for (final k in fonts.keys)
+              _FontTile(
+                k,
+                on: k == s.font,
+                onTap: () => s.change((s) => s.font = k),
+              ),
           ],
         ),
         const _Label('Размер и вес'),
@@ -926,12 +1047,12 @@ class _IconsPageState extends State<_IconsPage> {
         const _Label('Набор для всех'),
         _Card(
           children: [
-            _Chips<IconSet>(
-              values: IconSet.values,
-              selected: s.iconSet,
-              label: (v) => v.label,
-              onSelected: (v) => s.change((s) => s.iconSet = v),
-            ),
+            for (final v in IconSet.values)
+              _SetTile(
+                v,
+                on: v == s.iconSet,
+                onTap: () => s.change((s) => s.iconSet = v),
+              ),
             _Slide(
               label: 'Размер всех иконок',
               value: s.iconScale,
@@ -952,7 +1073,7 @@ class _IconsPageState extends State<_IconsPage> {
               'Анимированные значки',
               s.animatedIcons,
               (v) => s.change((s) => s.animatedIcons = v),
-              hint: 'Play, перемотка, сердце, режимы рисуются вживую',
+              hint: 'Play, перемотка и сердце рисуются вживую поверх любого набора',
             ),
           ],
         ),
@@ -1299,6 +1420,14 @@ class _Stage extends StatelessWidget {
 }
 
 enum _Family {
+  phosphor('Phosphor', 'p'),
+  phosphorThin('Thin', 'pt'),
+  phosphorLight('Light', 'pl'),
+  phosphorBold('Bold', 'pb'),
+  phosphorFill('Fill', 'pf'),
+  lucide('Lucide', 'l'),
+  lucideLight('Lucide Light', 'll'),
+  lucideBold('Lucide Bold', 'lb'),
   all('Все'),
   cupertino('Cupertino'),
   filled('Material'),
@@ -1306,9 +1435,16 @@ enum _Family {
   rounded('Мягкие'),
   sharp('Острые');
 
-  const _Family(this.label);
+  const _Family(this.label, [this.prefix]);
   final String label;
+
+  /// Key prefix of a Phosphor or Lucide weight.
+  final String? prefix;
 }
+
+final _modernCache = <String, List<Glyph>>{};
+List<Glyph> _modern(String prefix) =>
+    _modernCache[prefix] ??= modernCatalog(prefix);
 
 class _GlyphPicker extends StatefulWidget {
   const _GlyphPicker({required this.icon, this.selected});
@@ -1320,7 +1456,7 @@ class _GlyphPicker extends StatefulWidget {
 
 class _GlyphPickerState extends State<_GlyphPicker> {
   String query = '';
-  _Family family = _Family.all;
+  _Family family = _Family.phosphor;
   late List<Glyph> shown = _filter();
 
   /// English words for the Russian searches people actually type.
@@ -1407,8 +1543,9 @@ class _GlyphPickerState extends State<_GlyphPicker> {
       }
     }
     q = q.replaceAll(' ', '_');
+    final flat = q.replaceAll('_', '');
     bool style(Glyph g) => switch (family) {
-      _Family.all => true,
+      _ when family == _Family.all || family.prefix != null => true,
       _Family.cupertino => g.key.startsWith('c:'),
       _Family.filled =>
         g.key.startsWith('m:') &&
@@ -1418,15 +1555,27 @@ class _GlyphPickerState extends State<_GlyphPicker> {
       _Family.outlined => g.name.endsWith('_outlined'),
       _Family.rounded => g.name.endsWith('_rounded'),
       _Family.sharp => g.name.endsWith('_sharp'),
+      _ => true,
     };
-    final source = family == _Family.cupertino
+    final prefix = family.prefix;
+    final source = prefix != null
+        ? _modern(prefix)
+        : family == _Family.cupertino
         ? cupertinoCatalog
         : family == _Family.all
-        ? [...cupertinoCatalog, ...materialCatalog]
+        ? [
+            ..._modern('p'),
+            ..._modern('pf'),
+            ..._modern('l'),
+            ...cupertinoCatalog,
+            ...materialCatalog,
+          ]
         : materialCatalog;
+    bool named(Glyph g) =>
+        g.name.contains(q) || g.name.toLowerCase().contains(flat);
     return [
       for (final g in source)
-        if (style(g) && (q.isEmpty || g.name.contains(q))) g,
+        if (style(g) && (q.isEmpty || named(g))) g,
     ];
   }
 
@@ -1779,6 +1928,56 @@ class _StripesPainter extends CustomPainter {
 
 // Planet.
 
+/// One body of the planet shader, live, in the theme's colours.
+class _ModelTile extends StatelessWidget {
+  const _ModelTile(this.model, {required this.on, required this.onTap});
+  final int model;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: on,
+    label: planetModels[model],
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        width: 116,
+        decoration: BoxDecoration(
+          color: Skin.i.orbDark,
+          borderRadius: BorderRadius.circular(Skin.i.radius(20)),
+          border: Border.all(color: on ? accent : hairline, width: on ? 2 : 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Expanded(
+              child: IgnorePointer(child: Orb(model: model)),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10, top: 2),
+              child: Text(
+                planetModels[model],
+                style: type(
+                  12.5,
+                  weight: on ? 700 : 500,
+                  color: on ? accent : Skin.i.orbLight.withValues(alpha: .8),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _PlanetPage extends StatelessWidget {
   const _PlanetPage();
 
@@ -1789,6 +1988,20 @@ class _PlanetPage extends StatelessWidget {
       title: 'Планета',
       top: const SizedBox(height: 220, child: Orb()),
       children: [
+        const _Label('Модель'),
+        SizedBox(
+          height: 150,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: planetModels.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, i) => _ModelTile(
+              i,
+              on: i == s.planetModel,
+              onTap: () => s.change((s) => s.planetModel = i),
+            ),
+          ),
+        ),
         const _Label('Цвет'),
         _Card(
           children: [
@@ -1834,7 +2047,7 @@ class _PlanetPage extends StatelessWidget {
           children: [
             _Chips<(String, int, int)>(
               values: const [
-                ('Луна', 0xFFFFFFFF, 0xFF000000),
+                ('Белая', 0xFFFFFFFF, 0xFF000000),
                 ('Лёд', 0xFF9FD8FF, 0xFF020A18),
                 ('Марс', 0xFFFF7A45, 0xFF1A0300),
                 ('Венера', 0xFFFFD580, 0xFF2A1200),
