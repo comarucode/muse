@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'skin.dart';
+
 /// Liquid glass: frosted backdrop, a lens that bends what is behind the rim
 /// (Impeller only) and light running along the edge.
 class Glass extends StatelessWidget {
@@ -30,6 +32,10 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = Skin.i;
+    final radius = skin.radius(this.radius);
+    final blur = this.blur * skin.glassBlur;
+    final tint = (this.tint + skin.glassTint).clamp(0.0, 1.0);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: _Backdrop(
@@ -43,9 +49,11 @@ class Glass extends StatelessWidget {
           ModalRoute.of(context)?.secondaryAnimation,
         ]),
         child: CustomPaint(
-          foregroundPainter: rim ? _Rim(radius) : null,
+          foregroundPainter: rim && skin.glassRim
+              ? _Rim(radius, skin.glassColor)
+              : null,
           child: ColoredBox(
-            color: Colors.white.withValues(alpha: tint),
+            color: skin.glassColor.withValues(alpha: tint),
             child: child,
           ),
         ),
@@ -124,7 +132,7 @@ class _RenderBackdrop extends RenderProxyBox {
       size.height * dpr,
       radius.clamp(0, size.shortestSide / 2) * dpr,
       20 * dpr,
-      24 * dpr,
+      24 * dpr * Skin.i.glassLens,
       blur * 1.7 * dpr,
     ];
     // Floats 0 and 1 are the backdrop size, filled in by the engine.
@@ -166,8 +174,9 @@ class _RenderBackdrop extends RenderProxyBox {
 }
 
 class _Rim extends CustomPainter {
-  _Rim(this.radius);
+  _Rim(this.radius, this.color);
   final double radius;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -177,14 +186,14 @@ class _Rim extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xB3FFFFFF),
-            Color(0x1AFFFFFF),
-            Color(0x14FFFFFF),
-            Color(0x66FFFFFF),
+            color.withValues(alpha: 0.702),
+            color.withValues(alpha: 0.102),
+            color.withValues(alpha: 0.078),
+            color.withValues(alpha: 0.4),
           ],
           stops: [0, 0.35, 0.65, 1],
         ).createShader(rect),
@@ -192,5 +201,5 @@ class _Rim extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rim old) => old.radius != radius;
+  bool shouldRepaint(_Rim old) => old.radius != radius || old.color != color;
 }

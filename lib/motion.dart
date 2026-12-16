@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import 'player.dart';
+import 'skin_icons.dart';
 import 'theme.dart';
 
 const spring = SpringDescription(mass: 1, stiffness: 320, damping: 20);
@@ -171,11 +172,15 @@ class PlayPauseIcon extends StatefulWidget {
     super.key,
     required this.playing,
     this.size = 24,
-    this.color = white,
+    this.color,
+    this.solid = false,
   });
   final bool playing;
+
+  /// Drawn on the accent-filled button: the global icon colour skips it.
+  final bool solid;
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
   State<PlayPauseIcon> createState() => _PlayPauseIconState();
@@ -203,39 +208,63 @@ class _PlayPauseIconState extends State<PlayPauseIcon>
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: widget.size * 1.66,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        AnimatedScale(
-          scale: widget.waiting ? 0.74 : 1,
-          duration: const Duration(milliseconds: 210),
-          curve: Curves.easeOutCubic,
-          child: SizedBox.square(
-            dimension: widget.size,
-            child: CustomPaint(painter: _TransportPainter(_c, widget.color)),
-          ),
-        ),
-        Positioned.fill(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 170),
-            child: widget.waiting
-                ? SizedBox.expand(
-                    child: CircularProgressIndicator(
-                      semanticsLabel: 'Буферизация',
-                      strokeCap: StrokeCap.round,
-                      strokeWidth: widget.size * .078,
-                      backgroundColor: widget.color.withValues(alpha: .11),
-                      color: widget.color,
+  Widget build(BuildContext context) {
+    final id = widget.playing ? 'pause' : 'play';
+    final asked = widget.color ?? white;
+    final color = widget.solid
+        ? (Skin.i.look(id).color ?? asked)
+        : iconPaint(id, asked);
+    final glyph = replaced('play') || replaced('pause');
+    final size = widget.size * iconScale(glyph ? id : 'play');
+    return SizedBox.square(
+      dimension: widget.size * 1.66,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedScale(
+            scale: widget.waiting ? 0.74 : 1,
+            duration: const Duration(milliseconds: 210),
+            curve: Curves.easeOutCubic,
+            child: glyph
+                ? AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    transitionBuilder: (c, a) => ScaleTransition(
+                      scale: a,
+                      child: FadeTransition(opacity: a, child: c),
+                    ),
+                    child: SkinGlyph(
+                      key: ValueKey(id),
+                      id: id,
+                      original: appIcon(id)!.glyph,
+                      size: widget.size * 1.12,
+                      color: color,
                     ),
                   )
-                : const SizedBox.shrink(),
+                : SizedBox.square(
+                    dimension: size,
+                    child: CustomPaint(painter: _TransportPainter(_c, color)),
+                  ),
           ),
-        ),
-      ],
-    ),
-  );
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 170),
+              child: widget.waiting
+                  ? SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: 'Буферизация',
+                        strokeCap: StrokeCap.round,
+                        strokeWidth: widget.size * .078,
+                        backgroundColor: color.withValues(alpha: .11),
+                        color: color,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The play triangle separates into two soft-edged pause bars.
@@ -358,17 +387,41 @@ class SkipIcon extends StatelessWidget {
     super.key,
     this.previous = false,
     this.size = 28,
-    this.color = white,
+    this.color,
     this.phase = 0,
   });
   final bool previous;
   final double size, phase;
-  final Color color;
+  final Color? color;
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: CustomPaint(painter: _SkipPainter(previous, color, phase)),
-  );
+  Widget build(BuildContext context) {
+    final id = previous ? 'previous' : 'next';
+    final paint = iconPaint(id, color ?? white);
+    if (replaced(id)) {
+      // A nudge in the direction of travel stands in for the painted motion.
+      return Transform.translate(
+        offset: Offset((previous ? -1 : 1) * size * .18 * sin(pi * phase), 0),
+        child: SizedBox.square(
+          dimension: size,
+          child: OverflowBox(
+            maxWidth: size * 3,
+            maxHeight: size * 3,
+            child: SkinGlyph(
+              id: id,
+              original: appIcon(id)!.glyph,
+              size: size,
+              color: paint,
+            ),
+          ),
+        ),
+      );
+    }
+    final s = size * iconScale(id);
+    return SizedBox.square(
+      dimension: s,
+      child: CustomPaint(painter: _SkipPainter(previous, paint, phase)),
+    );
+  }
 }
 
 class _SkipPainter extends CustomPainter {

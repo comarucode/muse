@@ -238,7 +238,7 @@ class _Tabs extends StatelessWidget {
                       curve: Curves.easeOutBack,
                       height: 2.5,
                       width: i == index ? 22 : 0,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: white,
                         borderRadius: BorderRadius.all(Radius.circular(2)),
                       ),
@@ -406,9 +406,9 @@ class _NewTile extends StatelessWidget {
             height: width,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0x33FFFFFF)),
+              border: Border.all(color: shade(0.2)),
             ),
-            child: const Icon(CupertinoIcons.plus, size: 34, color: white),
+            child: MIcon(CupertinoIcons.plus, size: 34, color: white),
           ),
           const SizedBox(height: 10),
           Text('Новый плейлист', style: type(16, weight: 600, spacing: -0.2)),
@@ -439,13 +439,13 @@ class Mosaic extends StatelessWidget {
           decoration: ShapeDecoration(
             shape: RoundedSuperellipseBorder(
               borderRadius: BorderRadius.circular(radius),
-              side: const BorderSide(color: Color(0x1FFFFFFF)),
+              side: BorderSide(color: shade(0.122)),
             ),
           ),
           child: ColoredBox(
             color: ink,
             child: tracks.isEmpty
-                ? Icon(
+                ? MIcon(
                     CupertinoIcons.music_note_2,
                     size: size * 0.26,
                     color: faint,
@@ -491,7 +491,7 @@ class _LikedCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0x33FFFFFF)),
+          border: Border.all(color: shade(0.2)),
         ),
         child: SizedBox(
           height: 150,
@@ -559,14 +559,14 @@ class _LikedCard extends StatelessWidget {
                   child: Pressable(
                     depth: 0.12,
                     onTap: onPlay,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: white,
                         shape: BoxShape.circle,
                       ),
                       child: SizedBox.square(
                         dimension: 46,
-                        child: Icon(
+                        child: MIcon(
                           CupertinoIcons.play_fill,
                           size: 20,
                           color: ink,
@@ -732,9 +732,9 @@ class _PlaylistPage extends StatelessWidget {
                     child: Pressable(
                       depth: 0.16,
                       onTap: () => Navigator.pop(context),
-                      child: const SizedBox.square(
+                      child: SizedBox.square(
                         dimension: 52,
-                        child: Icon(
+                        child: MIcon(
                           CupertinoIcons.chevron_left,
                           size: 22,
                           color: white,
@@ -949,11 +949,7 @@ class PlaylistControls extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const PlayPauseIcon(
-                          playing: false,
-                          size: 21,
-                          color: ink,
-                        ),
+                        PlayPauseIcon(playing: false, size: 21, color: ink),
                         const SizedBox(width: 9),
                         Text(
                           'Слушать',
@@ -980,15 +976,11 @@ class PlaylistControls extends StatelessWidget {
                   height: 54,
                   width: 54,
                   decoration: BoxDecoration(
-                    color: const Color(0xff191919),
+                    color: tone(0.098),
                     shape: BoxShape.circle,
                     border: Border.all(color: hairline),
                   ),
-                  child: const Icon(
-                    CupertinoIcons.shuffle,
-                    size: 24,
-                    color: white,
-                  ),
+                  child: MIcon(CupertinoIcons.shuffle, size: 24, color: white),
                 ),
               ),
             ),

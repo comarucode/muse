@@ -1,6 +1,7 @@
 import 'download_ui.dart';
 import 'library.dart';
 import '../heart.dart' show HeartPainter;
+import '../skin_icons.dart';
 import '../player_morph.dart';
 
 import 'package:clock/clock.dart' as timing;
@@ -465,12 +466,13 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                     const SizedBox(height: 14),
                     _ControlStrip(
                       children: [
-                        _Mode(
-                          CupertinoIcons.shuffle,
-                          'Перемешать',
-                          player.shuffle,
-                          player.toggleShuffle,
-                        ),
+                        if (!Skin.i.hiddenButtons.contains('shuffle'))
+                          _Mode(
+                            CupertinoIcons.shuffle,
+                            'Перемешать',
+                            player.shuffle,
+                            player.toggleShuffle,
+                          ),
                         SkipButton(
                           previous: true,
                           size: 28,
@@ -503,65 +505,86 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                             },
                           ),
                         ),
-                        _Mode(
-                          CupertinoIcons.repeat,
-                          'Повтор',
-                          player.repeat,
-                          player.toggleRepeat,
-                        ),
+                        if (!Skin.i.hiddenButtons.contains('repeat'))
+                          _Mode(
+                            CupertinoIcons.repeat,
+                            'Повтор',
+                            player.repeat,
+                            player.toggleRepeat,
+                          ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    _ControlStrip(
-                      children: [
-                        _Mode(
-                          _lyrics
-                              ? CupertinoIcons.quote_bubble_fill
-                              : CupertinoIcons.quote_bubble,
-                          _lyrics ? 'Вернуть обложку' : 'Текст песни',
-                          _lyrics,
-                          () => setState(() => _lyrics = !_lyrics),
-                        ),
-                        _Mode(
-                          CupertinoIcons.photo_on_rectangle,
-                          'Режим ЩП',
-                          false,
-                          () => Navigator.of(context).push(shpRoute()),
-                        ),
-                        Semantics(
-                          button: true,
-                          label: 'Сияние',
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(context, ambientRoute());
-                            },
-                            child: const SizedBox.square(
-                              dimension: 48,
-                              child: Center(
-                                child: CustomPaint(
-                                  size: Size.square(24),
-                                  painter: SilkIcon(),
+                    if (!{
+                      'lyrics',
+                      'shp',
+                      'silk',
+                      'sleep',
+                      'more',
+                    }.every(Skin.i.hiddenButtons.contains)) ...[
+                      const SizedBox(height: 14),
+                      _ControlStrip(
+                        children: [
+                          if (!Skin.i.hiddenButtons.contains('lyrics'))
+                            _Mode(
+                              _lyrics
+                                  ? CupertinoIcons.quote_bubble_fill
+                                  : CupertinoIcons.quote_bubble,
+                              _lyrics ? 'Вернуть обложку' : 'Текст песни',
+                              _lyrics,
+                              () => setState(() => _lyrics = !_lyrics),
+                            ),
+                          if (!Skin.i.hiddenButtons.contains('shp'))
+                            _Mode(
+                              CupertinoIcons.photo_on_rectangle,
+                              'Режим ЩП',
+                              false,
+                              () => Navigator.of(context).push(shpRoute()),
+                            ),
+                          if (!Skin.i.hiddenButtons.contains('silk'))
+                            Semantics(
+                              button: true,
+                              label: 'Сияние',
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  Navigator.push(context, ambientRoute());
+                                },
+                                child: SizedBox.square(
+                                  dimension: 48,
+                                  child: Center(
+                                    child: SkinGlyph(
+                                      id: 'silk',
+                                      original: null,
+                                      size: 24,
+                                      color: iconPaint('silk', dim),
+                                      fallback: CustomPaint(
+                                        painter: SilkIcon(
+                                          iconPaint('silk', dim),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                        _Mode(
-                          CupertinoIcons.moon,
-                          'Таймер сна',
-                          player.sleeping,
-                          () => showSleepTimer(context),
-                        ),
-                        _Mode(
-                          CupertinoIcons.ellipsis,
-                          'Ещё',
-                          false,
-                          () => showTrackActions(context, t),
-                        ),
-                      ],
-                    ),
+                          if (!Skin.i.hiddenButtons.contains('sleep'))
+                            _Mode(
+                              CupertinoIcons.moon,
+                              'Таймер сна',
+                              player.sleeping,
+                              () => showSleepTimer(context),
+                            ),
+                          if (!Skin.i.hiddenButtons.contains('more'))
+                            _Mode(
+                              CupertinoIcons.ellipsis,
+                              'Ещё',
+                              false,
+                              () => showTrackActions(context, t),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -591,7 +614,7 @@ class _Bare extends StatelessWidget {
       child: SizedBox.square(
         dimension: 52,
         child: Center(
-          child: Icon(icon, size: size, color: white),
+          child: MIcon(icon, size: size, color: white),
         ),
       ),
     ),
@@ -632,7 +655,7 @@ class _ScrubberState extends State<_Scrubber>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       if (widget.onSeek == null)
-        return const SizedBox(
+        return SizedBox(
           height: 30,
           child: Center(
             child: Divider(height: 2, thickness: 2, color: hairline),
@@ -688,14 +711,14 @@ class _ScrubPainter extends CustomPainter {
     canvas.drawLine(
       Offset(0, y),
       Offset(size.width, y),
-      line..color = const Color(0x40FFFFFF),
+      line..color = shade(0.251),
     );
     final x = size.width * value;
-    canvas.drawLine(Offset(0, y), Offset(x, y), line..color = white);
+    canvas.drawLine(Offset(0, y), Offset(x, y), line..color = accent);
     canvas.drawCircle(
       Offset(x, y),
       (busy ? 4.0 : 0.0) + 7.0 * hold,
-      Paint()..color = white,
+      Paint()..color = accent,
     );
   }
 
@@ -747,7 +770,7 @@ class _QueueSheet extends StatelessWidget {
         children: [
           panelHeading(context, 'Очередь', hint: null),
           _QueueRow(player.current),
-          const Divider(indent: 22, endIndent: 22, height: 26, color: hairline),
+          Divider(indent: 22, endIndent: 22, height: 26, color: hairline),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
             child: Align(
@@ -771,7 +794,7 @@ class _QueueSheet extends StatelessWidget {
                 color: ink,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0x33FFFFFF)),
+                  side: BorderSide(color: shade(0.2)),
                 ),
                 child: child,
               ),
@@ -855,11 +878,7 @@ class _QueueRow extends StatelessWidget {
             if (active)
               EqBars(playing: player.playing)
             else
-              const Icon(
-                CupertinoIcons.line_horizontal_3,
-                color: faint,
-                size: 19,
-              ),
+              MIcon(CupertinoIcons.line_horizontal_3, color: faint, size: 19),
           ],
         ),
       ),

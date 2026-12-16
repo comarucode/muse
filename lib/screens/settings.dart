@@ -1,4 +1,5 @@
 import 'wave_style.dart';
+import 'customize.dart';
 import 'download_ui.dart';
 
 import 'dart:math' as math;
@@ -16,7 +17,7 @@ class SettingsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Настройки',
-    icon: const Icon(CupertinoIcons.gear_alt, size: 25, color: white),
+    icon: MIcon(CupertinoIcons.gear_alt, size: 25, color: white),
     onPressed: () => Navigator.of(
       context,
       rootNavigator: true,
@@ -30,7 +31,7 @@ AppBar _header(BuildContext context, String title) => AppBar(
   centerTitle: true,
   leading: IconButton(
     tooltip: 'Назад',
-    icon: const Icon(CupertinoIcons.chevron_left, color: white, size: 22),
+    icon: MIcon(CupertinoIcons.chevron_left, color: white, size: 22),
     onPressed: () => Navigator.pop(context),
   ),
   title: Text(title, style: type(17, weight: 600)),
@@ -51,56 +52,58 @@ class SettingsScreen extends StatelessWidget {
               horizontal: 4,
               vertical: 6,
             ),
-            leading: const Icon(
-              CupertinoIcons.photo_on_rectangle,
-              color: white,
+            leading: MIcon(CupertinoIcons.paintbrush, color: white),
+            title: Text('Оформление', style: type(17, weight: 550)),
+            subtitle: Text(
+              'Цвета, шрифты, каждая иконка',
+              style: type(13, color: dim),
             ),
-            title: Text('Фон Muse Wave', style: type(17, weight: 550)),
-            trailing: const Icon(
-              CupertinoIcons.chevron_right,
-              size: 16,
-              color: dim,
-            ),
+            trailing: MIcon(CupertinoIcons.chevron_right, size: 16, color: dim),
             onTap: () => Navigator.of(context).push(
-              CupertinoPageRoute<void>(builder: (_) => const WaveEditor()),
+              CupertinoPageRoute<void>(builder: (_) => const CustomizeScreen()),
             ),
           ),
-          const Divider(height: 1, color: hairline),
+          Divider(height: 1, color: hairline),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 4,
               vertical: 6,
             ),
-            leading: const Icon(CupertinoIcons.arrow_down_circle, color: white),
-            title: Text('Загрузки', style: type(17, weight: 550)),
-            trailing: const Icon(
-              CupertinoIcons.chevron_right,
-              size: 16,
-              color: dim,
+            leading: MIcon(CupertinoIcons.photo_on_rectangle, color: white),
+            title: Text('Фон Muse Wave', style: type(17, weight: 550)),
+            trailing: MIcon(CupertinoIcons.chevron_right, size: 16, color: dim),
+            onTap: () => Navigator.of(context).push(
+              CupertinoPageRoute<void>(builder: (_) => const WaveEditor()),
             ),
+          ),
+          Divider(height: 1, color: hairline),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: 6,
+            ),
+            leading: MIcon(CupertinoIcons.arrow_down_circle, color: white),
+            title: Text('Загрузки', style: type(17, weight: 550)),
+            trailing: MIcon(CupertinoIcons.chevron_right, size: 16, color: dim),
             onTap: () => Navigator.of(context).push(
               CupertinoPageRoute<void>(
                 builder: (_) => const DownloadSettings(),
               ),
             ),
           ),
-          const Divider(height: 1, color: hairline),
+          Divider(height: 1, color: hairline),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
               vertical: 6,
               horizontal: 4,
             ),
-            leading: const Icon(CupertinoIcons.info, color: white, size: 24),
+            leading: MIcon(CupertinoIcons.info, color: white, size: 24),
             title: Text('О приложении', style: type(17, weight: 550)),
-            trailing: const Icon(
-              CupertinoIcons.chevron_right,
-              size: 16,
-              color: dim,
-            ),
+            trailing: MIcon(CupertinoIcons.chevron_right, size: 16, color: dim),
             onTap: () => Navigator.of(context)
                 .push(CupertinoPageRoute<void>(builder: (_) => const _About())),
           ),
-          const Divider(height: 1, color: hairline),
+          Divider(height: 1, color: hairline),
         ],
       ),
     ),
@@ -223,7 +226,7 @@ class _Credit extends StatelessWidget {
         children: [
           Text(name, style: type(15, weight: 650)),
           const SizedBox(width: 3),
-          const Icon(CupertinoIcons.arrow_up_right, size: 13),
+          const MIcon(CupertinoIcons.arrow_up_right, size: 13),
         ],
       ),
     ),

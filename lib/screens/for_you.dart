@@ -64,7 +64,7 @@ class ForYou extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              MIcon(
                                 CupertinoIcons.play_fill,
                                 size: 13,
                                 color: ink,

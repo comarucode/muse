@@ -75,16 +75,12 @@ class _ShellState extends State<Shell> {
                 child: AnimatedOpacity(
                   opacity: keyboard ? 0 : 1,
                   duration: const Duration(milliseconds: 250),
-                  child: const DecoratedBox(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x00000000),
-                          Color(0x66000000),
-                          Color(0x99000000),
-                        ],
+                        colors: [Color(0x00000000), veil(0.4), veil(0.6)],
                         stops: [0, 0.55, 1],
                       ),
                     ),
@@ -209,7 +205,7 @@ class _Dock extends StatelessWidget {
     radius: radius,
     blur: 22,
     tint: 0,
-    child: ColoredBox(color: const Color(0x73000000), child: child),
+    child: ColoredBox(color: veil(0.451), child: child),
   );
 
   @override
@@ -314,7 +310,7 @@ class MiniPlayer extends StatelessWidget {
                       child: SizedBox.square(
                         dimension: 34,
                         child: DecoratedBox(
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: white,
                             shape: BoxShape.circle,
                           ),
@@ -343,22 +339,23 @@ class MiniPlayer extends StatelessWidget {
             ),
             // Progress is a hairline along the bottom of the card, kept clear
             // of the rounded corners.
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: 0,
-              child: Tick(
-                every: const Duration(milliseconds: 500),
-                builder: (_, p) => FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: p.progress.clamp(0.0, 1.0),
-                  child: const SizedBox(
-                    height: 1.5,
-                    child: ColoredBox(color: white),
+            if (Skin.i.miniProgress)
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 0,
+                child: Tick(
+                  every: const Duration(milliseconds: 500),
+                  builder: (_, p) => FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: p.progress.clamp(0.0, 1.0),
+                    child: SizedBox(
+                      height: 1.5,
+                      child: ColoredBox(color: accent),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -377,12 +374,20 @@ class _TabBar extends StatefulWidget {
 
 class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
   static const _items = [
-    (CupertinoIcons.house, CupertinoIcons.house_fill, 'Главная'),
-    (CupertinoIcons.search, CupertinoIcons.search, 'Поиск'),
+    (
+      CupertinoIcons.house,
+      CupertinoIcons.house_fill,
+      'Главная',
+      'home',
+      'home_fill',
+    ),
+    (CupertinoIcons.search, CupertinoIcons.search, 'Поиск', 'search', 'search'),
     (
       CupertinoIcons.square_stack,
       CupertinoIcons.square_stack_fill,
       'Медиатека',
+      'library',
+      'library_fill',
     ),
   ];
 
@@ -437,9 +442,9 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
                         child: SizedBox(
                           width: 16 * (1 + stretch * 1.6),
                           height: 3,
-                          child: const DecoratedBox(
+                          child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: white,
+                              color: accent,
                               borderRadius: BorderRadius.all(
                                 Radius.circular(2),
                               ),
@@ -467,14 +472,37 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
                               padding: const EdgeInsets.only(bottom: 6),
                               child: Transform.scale(
                                 scale: 1 + 0.1 * sel(i),
-                                child: Icon(
-                                  sel(i) > 0.5 ? item.$2 : item.$1,
-                                  size: 24,
-                                  color: Color.lerp(
-                                    const Color(0x8CFFFFFF),
-                                    white,
-                                    sel(i),
-                                  ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    MIcon(
+                                      sel(i) > 0.5 ? item.$2 : item.$1,
+                                      id: sel(i) > 0.5 ? item.$5 : item.$4,
+                                      size: 24,
+                                      color: Color.lerp(
+                                        shade(0.549),
+                                        white,
+                                        sel(i),
+                                      ),
+                                    ),
+                                    if (Skin.i.tabLabels)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: Text(
+                                          item.$3,
+                                          maxLines: 1,
+                                          style: type(
+                                            10.5,
+                                            weight: sel(i) > .5 ? 650 : 500,
+                                            color: Color.lerp(
+                                              shade(0.549),
+                                              white,
+                                              sel(i),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),

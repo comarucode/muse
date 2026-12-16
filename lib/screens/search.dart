@@ -103,7 +103,7 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           Text(k.label, style: type(19, weight: 700)),
           const SizedBox(width: 6),
-          const Icon(CupertinoIcons.chevron_right, color: dim, size: 15),
+          MIcon(CupertinoIcons.chevron_right, color: dim, size: 15),
         ],
       ),
     ),
@@ -146,7 +146,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(CupertinoIcons.chevron_right, size: 15, color: faint),
+          MIcon(CupertinoIcons.chevron_right, size: 15, color: faint),
         ],
       ),
     ),
@@ -340,9 +340,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: const Color(0x33FFFFFF),
-                              ),
+                              border: Border.all(color: shade(0.2)),
                             ),
                             child: Text(p, style: type(14, weight: 500)),
                           ),
@@ -364,7 +362,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 20),
                   padding: const EdgeInsets.symmetric(vertical: 18),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(bottom: BorderSide(color: hairline)),
                   ),
                   child: Row(
@@ -449,11 +447,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     duration: const Duration(milliseconds: 190),
                     child: _busy
                         ? const _SearchMotion()
-                        : const Icon(
-                            CupertinoIcons.search,
-                            size: 20,
-                            color: dim,
-                          ),
+                        : MIcon(CupertinoIcons.search, size: 20, color: dim),
                   ),
                   suffixIcon: q.isEmpty
                       ? null
@@ -463,7 +457,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             _field.clear();
                             _changed('');
                           },
-                          icon: const Icon(
+                          icon: MIcon(
                             CupertinoIcons.xmark,
                             size: 18,
                             color: dim,
@@ -636,9 +630,8 @@ class _SearchPainter extends CustomPainter {
     }
     final w = size.width;
     final x = (t * 2 - .5) * w;
-    p.shader = LinearGradient(
-      colors: const [Color(0xff141414), Color(0xff282828), Color(0xff141414)],
-    ).createShader(Rect.fromLTWH(x - w * .5, 0, w, size.height));
+    p.shader = LinearGradient(colors: [tone(0.078), tone(0.157), tone(0.078)])
+        .createShader(Rect.fromLTWH(x - w * .5, 0, w, size.height));
     void box(
       double left,
       double top,

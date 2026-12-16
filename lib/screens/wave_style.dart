@@ -149,16 +149,16 @@ class WaveBackdrop extends StatelessWidget {
               ),
             ),
             ColoredBox(color: ink.withValues(alpha: .14 + .75 * style.shade)),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x66000000),
+                    veil(0.4),
                     Colors.transparent,
-                    Color(0x90000000),
-                    Color(0xe5000000),
+                    veil(0.565),
+                    veil(0.898),
                   ],
                   stops: [0, .32, .72, 1],
                 ),
@@ -372,7 +372,7 @@ class _WaveEditorState extends State<WaveEditor> {
           surfaceTintColor: Colors.transparent,
           leading: IconButton(
             onPressed: busy ? null : () => Navigator.pop(context),
-            icon: const Icon(CupertinoIcons.chevron_left, color: white),
+            icon: MIcon(CupertinoIcons.chevron_left, color: white),
           ),
           title: Text('Фон Muse Wave', style: type(17, weight: 650)),
           centerTitle: true,
@@ -453,10 +453,10 @@ class _WaveEditorState extends State<WaveEditor> {
                                       style: type(14, color: dim),
                                     ),
                                     const SizedBox(height: 20),
-                                    const CircleAvatar(
+                                    CircleAvatar(
                                       radius: 32,
                                       backgroundColor: white,
-                                      child: Icon(
+                                      child: MIcon(
                                         CupertinoIcons.play_fill,
                                         color: ink,
                                       ),
@@ -483,8 +483,8 @@ class _WaveEditorState extends State<WaveEditor> {
                         ),
                         onPressed: pick,
                         icon: busy
-                            ? const CupertinoActivityIndicator(color: ink)
-                            : const Icon(CupertinoIcons.photo, size: 20),
+                            ? CupertinoActivityIndicator(color: ink)
+                            : const MIcon(CupertinoIcons.photo, size: 20),
                         label: Text(
                           style.photo == null
                               ? 'Выбрать фото'
@@ -498,7 +498,7 @@ class _WaveEditorState extends State<WaveEditor> {
                         tooltip: 'Убрать фото',
                         onPressed: () =>
                             setState(() => style = style.withPhoto(null)),
-                        icon: const Icon(CupertinoIcons.trash, color: white),
+                        icon: MIcon(CupertinoIcons.trash, color: white),
                       ),
                   ],
                 ),
@@ -515,7 +515,7 @@ class _WaveEditorState extends State<WaveEditor> {
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),
-                    color: const Color(0xff171717),
+                    color: tone(0.09),
                   ),
                   child: Row(
                     children: [

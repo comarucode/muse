@@ -23,11 +23,11 @@ Future<void> chooseArtist(BuildContext context, Track track) async {
   if (names.length > 1) {
     selected = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: ink,
+      backgroundColor: panel,
       useSafeArea: true,
       isScrollControlled: true,
-      barrierColor: const Color(0x99000000),
-      shape: const RoundedRectangleBorder(
+      barrierColor: veil(0.6),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         side: BorderSide(color: hairline),
       ),
@@ -56,7 +56,7 @@ Future<void> chooseArtist(BuildContext context, Track track) async {
                   contentPadding: EdgeInsets.zero,
                   leading: _portrait(n, null, 44),
                   title: Text(n, style: type(17, weight: 600)),
-                  trailing: const Icon(
+                  trailing: MIcon(
                     CupertinoIcons.chevron_right,
                     size: 16,
                     color: dim,
@@ -131,7 +131,7 @@ class _ReleaseState extends State<_Release> {
                   child: Text(t.artist, style: type(16, color: dim)),
                 ),
                 if (snap.connectionState != ConnectionState.done)
-                  const CupertinoActivityIndicator(color: white)
+                  CupertinoActivityIndicator(color: white)
                 else ...[
                   Text(
                     snap.hasError
@@ -158,12 +158,12 @@ Widget _portrait(String name, String? art, double size) {
     width: size,
     height: size,
     alignment: Alignment.center,
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       shape: BoxShape.circle,
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xff424247), Color(0xff101011)],
+        colors: [tone(0.265), tone(0.064)],
       ),
     ),
     child: Text(
@@ -479,9 +479,7 @@ class _ArtistProfileState extends State<ArtistProfile> {
             if (s.connectionState != ConnectionState.done)
               return Scaffold(
                 appBar: AppBar(),
-                body: const Center(
-                  child: CupertinoActivityIndicator(color: white),
-                ),
+                body: Center(child: CupertinoActivityIndicator(color: white)),
               );
             return _PlaylistPage(
               Playlist(name, 'Все треки', s.data ?? featured),
@@ -525,7 +523,7 @@ class _ArtistProfileState extends State<ArtistProfile> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xff121212),
+              color: tone(0.071),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: hairline),
             ),
@@ -540,11 +538,7 @@ class _ArtistProfileState extends State<ArtistProfile> {
                         style: type(15, weight: 650),
                       ),
                     ),
-                    const Icon(
-                      CupertinoIcons.arrow_up_right,
-                      size: 15,
-                      color: dim,
-                    ),
+                    MIcon(CupertinoIcons.arrow_up_right, size: 15, color: dim),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -569,8 +563,8 @@ class _ArtistProfileState extends State<ArtistProfile> {
       backgroundColor: ink,
       body: SafeArea(
         child: RefreshIndicator(
-          color: ink,
-          backgroundColor: white,
+          color: onAccent,
+          backgroundColor: accent,
           onRefresh: () async {
             setState(reload);
           },
@@ -583,7 +577,7 @@ class _ArtistProfileState extends State<ArtistProfile> {
                   IconButton(
                     tooltip: 'Назад',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(CupertinoIcons.chevron_left, color: white),
+                    icon: MIcon(CupertinoIcons.chevron_left, color: white),
                   ),
                   Expanded(
                     child: Center(
@@ -639,7 +633,7 @@ class _ArtistProfileState extends State<ArtistProfile> {
                 ),
               ),
               if (pending > 0)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 10),
                   child: CupertinoActivityIndicator(radius: 8, color: dim),
                 ),

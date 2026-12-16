@@ -27,6 +27,30 @@ class MainActivity : AudioServiceActivity() {
                     WavePhoto.pick(this) { result.success(it) }
                     return@setMethodCallHandler
                 }
+                if (call.method == "appIcon" || call.method == "appIconCurrent") {
+                    val names = listOf("classic", "inverse", "neon", "ocean", "matrix", "sunset", "gold", "paper")
+                    fun alias(n: String) = android.content.ComponentName(
+                        packageName, "dev.muse.muse.Icon" + n.replaceFirstChar { it.uppercase() })
+                    val pm = packageManager
+                    fun on(n: String): Boolean {
+                        val s = pm.getComponentEnabledSetting(alias(n))
+                        return if (s == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) n == "classic"
+                        else s == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    }
+                    if (call.method == "appIconCurrent") {
+                        return@setMethodCallHandler result.success(names.firstOrNull { on(it) } ?: "classic")
+                    }
+                    val want = call.arguments as? String
+                    if (want == null || want !in names) return@setMethodCallHandler result.error("icon", "unknown", null)
+                    // Enable the new one first so the app is never without a launcher entry.
+                    pm.setComponentEnabledSetting(alias(want),
+                        android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        android.content.pm.PackageManager.DONT_KILL_APP)
+                    for (n in names) if (n != want) pm.setComponentEnabledSetting(alias(n),
+                        android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        android.content.pm.PackageManager.DONT_KILL_APP)
+                    return@setMethodCallHandler result.success(want)
+                }
                 if (call.method == "rhythm") return@setMethodCallHandler result.success(Rhythm.read())
                 if (call.method == "ambientOn" || call.method == "ambientOff") {
                     val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON

@@ -115,7 +115,7 @@ class DownloadButton extends StatelessWidget {
               ),
               decoration: round
                   ? BoxDecoration(
-                      color: const Color(0xff191919),
+                      color: tone(0.098),
                       shape: BoxShape.circle,
                       border: Border.all(color: hairline),
                     )
@@ -190,7 +190,7 @@ class _Selector extends StatelessWidget {
             width: box.maxWidth / labels.length,
             top: 0,
             bottom: 0,
-            child: const DecoratedBox(
+            child: DecoratedBox(
               decoration: ShapeDecoration(shape: StadiumBorder(), color: white),
             ),
           ),
@@ -241,9 +241,9 @@ class DownloadSettings extends StatelessWidget {
       padding: const EdgeInsets.all(17),
       margin: const EdgeInsets.only(bottom: 15),
       decoration: BoxDecoration(
-        color: const Color(0xff111113),
+        color: tone(0.069),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0x16ffffff)),
+        border: Border.all(color: shade(0.086)),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -264,7 +264,7 @@ class DownloadSettings extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
+              MIcon(
                 wifi ? CupertinoIcons.wifi : Icons.signal_cellular_alt_rounded,
                 size: 21,
                 color: white,
@@ -329,7 +329,7 @@ class DownloadSettings extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 9),
               child: Row(
                 children: [
-                  Icon(
+                  MIcon(
                     card
                         ? Icons.sd_card_outlined
                         : CupertinoIcons.device_phone_portrait,
@@ -372,11 +372,7 @@ class DownloadSettings extends StatelessWidget {
                       ),
                     ),
                     child: selected
-                        ? const Icon(
-                            CupertinoIcons.check_mark,
-                            size: 15,
-                            color: ink,
-                          )
+                        ? MIcon(CupertinoIcons.check_mark, size: 15, color: ink)
                         : null,
                   ),
                 ],
@@ -438,11 +434,11 @@ class DownloadSettings extends StatelessWidget {
                     Container(
                       width: 56,
                       height: 56,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: white,
                       ),
-                      child: const Icon(
+                      child: MIcon(
                         CupertinoIcons.arrow_down_to_line,
                         size: 26,
                         color: ink,
@@ -466,7 +462,7 @@ class DownloadSettings extends StatelessWidget {
               heading('Качество звука'),
               card([
                 quality(true),
-                const Divider(height: 34, color: hairline),
+                Divider(height: 34, color: hairline),
                 quality(false),
               ]),
               Padding(
@@ -479,7 +475,7 @@ class DownloadSettings extends StatelessWidget {
               heading('Куда сохранять'),
               card([
                 storage(false),
-                const Divider(color: hairline, height: 14),
+                Divider(color: hairline, height: 14),
                 storage(true),
               ]),
               Padding(
@@ -509,7 +505,7 @@ class DownloadSettings extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     activeTrackColor: white,
                     activeThumbColor: ink,
-                    inactiveTrackColor: const Color(0xff303033),
+                    inactiveTrackColor: tone(0.192),
                     inactiveThumbColor: white,
                     trackOutlineColor: const WidgetStatePropertyAll(
                       Colors.transparent,
@@ -579,7 +575,7 @@ class DownloadSettings extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(CupertinoIcons.trash, size: 19),
+                      const MIcon(CupertinoIcons.trash, size: 19),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -650,7 +646,7 @@ class _DownloadMark extends StatelessWidget {
               if (busy && !waiting && progress == 0 && phase >= .999)
                 const _Connecting()
               else if (failed && !busy && phase == 0)
-                const Icon(CupertinoIcons.arrow_clockwise, size: 23, color: dim)
+                MIcon(CupertinoIcons.arrow_clockwise, size: 23, color: dim)
               else
                 CustomPaint(
                   size: const Size.square(25),
@@ -777,7 +773,7 @@ Future<bool> _removeMenu(
         context: context,
         barrierDismissible: true,
         barrierLabel: 'Закрыть',
-        barrierColor: const Color(0x44000000),
+        barrierColor: veil(0.267),
         transitionDuration: const Duration(milliseconds: 320),
         pageBuilder: (ctx, animation, secondary) {
           final screen = MediaQuery.sizeOf(ctx);
@@ -816,11 +812,11 @@ Future<bool> _removeMenu(
                     child: FadeTransition(
                       opacity: reveal,
                       child: Material(
-                        color: const Color(0xff141414),
+                        color: tone(0.078),
                         clipBehavior: Clip.antiAlias,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(26),
-                          side: const BorderSide(color: hairline),
+                          side: BorderSide(color: hairline),
                         ),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
@@ -857,9 +853,7 @@ Future<bool> _removeMenu(
                                       if (remove) const SizedBox(width: 8),
                                       Expanded(
                                         child: Material(
-                                          color: remove
-                                              ? white
-                                              : const Color(0xff292929),
+                                          color: remove ? white : tone(0.161),
                                           borderRadius: BorderRadius.circular(
                                             24,
                                           ),

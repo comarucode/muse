@@ -47,13 +47,9 @@ class _LyricsPaneState extends State<LyricsPane> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (busy)
-                  const CupertinoActivityIndicator(color: white)
+                  CupertinoActivityIndicator(color: white)
                 else
-                  const Icon(
-                    CupertinoIcons.quote_bubble,
-                    color: faint,
-                    size: 36,
-                  ),
+                  MIcon(CupertinoIcons.quote_bubble, color: faint, size: 36),
                 const SizedBox(height: 14),
                 Text(
                   busy
@@ -172,19 +168,16 @@ class _WordsState extends State<_Words> {
                     height: 36,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color: selected ? white : const Color(0xff171717),
+                      color: selected ? white : tone(0.09),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: hairline),
                     ),
                     child: Row(
                       children: [
                         if (busy)
-                          const CupertinoActivityIndicator(
-                            color: ink,
-                            radius: 7,
-                          )
+                          CupertinoActivityIndicator(color: ink, radius: 7)
                         else
-                          Icon(
+                          MIcon(
                             failed
                                 ? CupertinoIcons.refresh
                                 : CupertinoIcons.globe,
@@ -212,7 +205,7 @@ class _WordsState extends State<_Words> {
               const SizedBox(width: 6),
               PopupMenuButton<String>(
                 tooltip: 'Язык перевода',
-                color: const Color(0xff191919),
+                color: tone(0.098),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -231,7 +224,7 @@ class _WordsState extends State<_Words> {
                         children: [
                           Expanded(child: Text(e.value, style: type(15))),
                           if (language == e.key)
-                            const Icon(
+                            MIcon(
                               CupertinoIcons.checkmark,
                               size: 17,
                               color: white,
@@ -244,7 +237,7 @@ class _WordsState extends State<_Words> {
                   height: 36,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0x40ffffff)),
+                    border: Border.all(color: shade(0.251)),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -254,11 +247,7 @@ class _WordsState extends State<_Words> {
                         style: type(12, weight: 650),
                       ),
                       const SizedBox(width: 6),
-                      const Icon(
-                        CupertinoIcons.chevron_down,
-                        color: dim,
-                        size: 12,
-                      ),
+                      MIcon(CupertinoIcons.chevron_down, color: dim, size: 12),
                     ],
                   ),
                 ),
@@ -339,13 +328,13 @@ class _WordsState extends State<_Words> {
                     ),
                   ShaderMask(
                     blendMode: BlendMode.dstIn,
-                    shaderCallback: (r) => const LinearGradient(
+                    shaderCallback: (r) => LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.transparent,
-                        white,
-                        white,
+                        shade(1),
+                        shade(1),
                         Colors.transparent,
                       ],
                       stops: [0, .12, .85, 1],
@@ -415,7 +404,7 @@ class _WordsState extends State<_Words> {
                                             translated![i],
                                             style: type(
                                               font * .68,
-                                              color: const Color(0xffc4c4ca),
+                                              color: tone(0.776),
                                               height: 1.28,
                                               weight: 500,
                                             ),

@@ -63,7 +63,7 @@ class PlayerMorph extends StatelessWidget {
                 );
               case PlayerPart.play:
                 return DecoratedBox(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: white,
                     shape: BoxShape.circle,
                   ),

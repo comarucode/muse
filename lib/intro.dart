@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'theme.dart';
+import 'skin.dart';
 
 /// The opening: the rings of the icon spread out from a point, the name
 /// arrives letter by letter, and the point opens into a window onto the app,
@@ -77,7 +78,8 @@ class _IntroState extends State<Intro>
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      if (_background) return;
+      // Turned off in the theme editor: no replay after the background.
+      if (_background || !Skin.i.intro) return;
       _background = true;
       _generation++;
       _waiting = true;

@@ -22,6 +22,7 @@ import 'glass.dart';
 import 'player.dart';
 import 'shell.dart';
 import 'sound.dart';
+import 'skin.dart';
 import 'theme.dart';
 
 /// Android reports "transition animation scale = 0" (a common speed-up in
@@ -38,14 +39,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
+  // Colours, fonts and icons of the user's theme, before anything is drawn.
+  await Skin.i.load();
   await Glass.warmUp();
   await Cover.warmUp();
   await Orb.warmUp();
@@ -88,7 +83,7 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('muse: no system media controls: $e');
   }
-  runApp(MuseApp(catalog: catalog, player: player, intro: true));
+  runApp(MuseApp(catalog: catalog, player: player, intro: Skin.i.intro));
   unawaited(HomeWidgets(player).start());
   if (cached != null && !downloads.offline) {
     final fresh = await repository.fetch();
@@ -184,40 +179,61 @@ class MuseApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PlayerScope(
     player: player,
-    child: MaterialApp(
-      // Follow the system's text size, but not so far that rows and the
-      // player controls no longer fit.
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.2,
-        child: intro ? Intro(child: child!) : child!,
-      ),
-      title: 'Muse',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        fontFamily: 'Onest',
-        scaffoldBackgroundColor: ink,
-        colorScheme: const ColorScheme.dark(
-          primary: white,
-          surface: ink,
-          onSurface: white,
-        ),
-        splashColor: const Color(0x14FFFFFF),
-        highlightColor: const Color(0x0AFFFFFF),
-      ),
-      home:
-          home ??
-          ValueListenableBuilder(
-            valueListenable: catalog,
-            builder: (_, value, _) => Shell(
-              value,
-              onRefresh: () async {
-                final fresh = await LiveRepository().fetch();
-                if (fresh != null) catalog.value = fresh;
-                Taste.instance.refresh(player.likedTracks);
-              },
-            ),
-          ),
+    child: ListenableBuilder(
+      listenable: Skin.i,
+      builder: (context, _) => _app(context),
     ),
+  );
+
+  Widget _app(BuildContext context) => MaterialApp(
+    // Follow the system's text size, but not so far that rows and the
+    // player controls no longer fit.
+    builder: (context, child) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: intro ? Intro(child: child!) : child!,
+    ),
+    title: 'Muse',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      brightness: Skin.i.light ? Brightness.light : Brightness.dark,
+      fontFamily: Skin.i.family,
+      scaffoldBackgroundColor: ink,
+      canvasColor: panel,
+      colorScheme:
+          (Skin.i.light ? const ColorScheme.light() : const ColorScheme.dark())
+              .copyWith(
+                primary: accent,
+                onPrimary: onAccent,
+                secondary: accent,
+                onSecondary: onAccent,
+                surface: ink,
+                onSurface: white,
+              ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: accent,
+        selectionColor: accent.withValues(alpha: .35),
+        selectionHandleColor: accent,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: tone(.16),
+        contentTextStyle: type(14),
+        actionTextColor: accent,
+      ),
+      splashColor: shade(0.078),
+      highlightColor: shade(0.039),
+    ),
+    home:
+        home ??
+        ValueListenableBuilder(
+          valueListenable: catalog,
+          builder: (_, value, _) => Shell(
+            value,
+            onRefresh: () async {
+              final fresh = await LiveRepository().fetch();
+              if (fresh != null) catalog.value = fresh;
+              Taste.instance.refresh(player.likedTracks);
+            },
+          ),
+        ),
   );
 }

@@ -54,7 +54,7 @@ Future<void> showMuseSheet(
   useSafeArea: true,
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
-  barrierColor: const Color(0x99000000),
+  barrierColor: veil(0.6),
   elevation: 0,
   showDragHandle: false,
   sheetAnimationStyle: const AnimationStyle(
@@ -68,11 +68,13 @@ Future<void> showMuseSheet(
         maxHeight: MediaQuery.sizeOf(c).height * .84,
         maxWidth: 560,
       ),
-      decoration: const BoxDecoration(
-        color: ink,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(Skin.i.radius(34)),
+        ),
         border: Border.fromBorderSide(
-          BorderSide(color: Color(0x38FFFFFF), width: .7),
+          BorderSide(color: shade(0.22), width: .7),
         ),
       ),
       padding: EdgeInsets.only(
@@ -117,7 +119,7 @@ Widget panelHeading(BuildContext context, String title, {String? hint}) =>
           IconButton(
             tooltip: 'Закрыть',
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(CupertinoIcons.xmark, size: 19, color: dim),
+            icon: MIcon(CupertinoIcons.xmark, size: 19, color: dim),
           ),
         ],
       ),
@@ -137,7 +139,7 @@ Widget _choice(String label, bool selected, VoidCallback tap) => Semantics(
       decoration: BoxDecoration(
         color: selected ? white : ink,
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: selected ? white : const Color(0x40FFFFFF)),
+        border: Border.all(color: selected ? white : shade(0.251)),
       ),
       child: Center(
         child: Text(
@@ -252,7 +254,7 @@ class _SleepState extends State<_SleepPanel> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        MIcon(
                           CupertinoIcons.moon_stars_fill,
                           size: 20,
                           color: white,
@@ -351,7 +353,7 @@ class _RunningSleep extends StatelessWidget {
     Widget adjust(String label, int n) => Expanded(
       child: TextButton(
         style: TextButton.styleFrom(
-          backgroundColor: const Color(0xff19191b),
+          backgroundColor: tone(0.101),
           foregroundColor: white,
           minimumSize: const Size(0, 51),
         ),
@@ -390,7 +392,7 @@ class _RunningSleep extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    MIcon(
                       held
                           ? CupertinoIcons.pause_fill
                           : CupertinoIcons.moon_stars_fill,
@@ -455,7 +457,7 @@ class _RunningSleep extends StatelessWidget {
                   onPressed: p.holdSleep,
                   icon: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 210),
-                    child: Icon(
+                    child: MIcon(
                       held
                           ? CupertinoIcons.play_fill
                           : CupertinoIcons.pause_fill,
@@ -756,7 +758,7 @@ Future<bool> confirm(BuildContext context, String question, String yes) async =>
         backgroundColor: ink,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(26),
-          side: const BorderSide(color: Color(0x33FFFFFF)),
+          side: BorderSide(color: shade(0.2)),
         ),
         content: Text(question, style: type(17, weight: 600, height: 1.35)),
         actions: [
@@ -782,7 +784,7 @@ Future<String?> askName(BuildContext context, [String? current]) {
       backgroundColor: ink,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(26),
-        side: const BorderSide(color: Color(0x33FFFFFF)),
+        side: BorderSide(color: shade(0.2)),
       ),
       title: Text(
         current == null ? 'Новый плейлист' : 'Название',
@@ -801,10 +803,10 @@ Future<String?> askName(BuildContext context, [String? current]) {
           hintText: 'Название',
           hintStyle: type(17, color: faint),
           counterText: '',
-          enabledBorder: const UnderlineInputBorder(
+          enabledBorder: UnderlineInputBorder(
             borderSide: BorderSide(color: hairline),
           ),
-          focusedBorder: const UnderlineInputBorder(
+          focusedBorder: UnderlineInputBorder(
             borderSide: BorderSide(color: white),
           ),
         ),
@@ -851,7 +853,7 @@ class _TrackSheetState extends State<_TrackSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           child: Row(
             children: [
-              Icon(icon, color: dim, size: 21),
+              MIcon(icon, color: dim, size: 21),
               const SizedBox(width: 17),
               Expanded(
                 child: Text(
@@ -862,7 +864,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                 ),
               ),
               if (checked != null)
-                Icon(
+                MIcon(
                   checked
                       ? CupertinoIcons.check_mark_circled_solid
                       : CupertinoIcons.add_circled,
@@ -896,7 +898,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                   IconButton(
                     tooltip: 'Назад',
                     onPressed: () => setState(() => choosing = false),
-                    icon: const Icon(
+                    icon: MIcon(
                       CupertinoIcons.chevron_left,
                       color: white,
                       size: 20,
@@ -908,11 +910,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                   IconButton(
                     tooltip: 'Закрыть',
                     onPressed: close,
-                    icon: const Icon(
-                      CupertinoIcons.xmark,
-                      color: dim,
-                      size: 18,
-                    ),
+                    icon: MIcon(CupertinoIcons.xmark, color: dim, size: 18),
                   ),
                 ],
               ),
@@ -981,7 +979,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                   ),
                   child: Row(
                     children: [
-                      Icon(
+                      MIcon(
                         entry.$1 == 'Кодек'
                             ? CupertinoIcons.waveform
                             : CupertinoIcons.globe,
@@ -1039,11 +1037,9 @@ class _TrackSheetState extends State<_TrackSheet> {
                               height: 52,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: const Color(0x4DFFFFFF),
-                                ),
+                                border: Border.all(color: shade(0.302)),
                               ),
-                              child: Icon(icon, size: 22, color: white),
+                              child: MIcon(icon, size: 22, color: white),
                             ),
                             const SizedBox(height: 8),
                             FittedBox(
@@ -1056,12 +1052,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                     ),
                 ],
               ),
-              const Divider(
-                height: 32,
-                color: hairline,
-                indent: 22,
-                endIndent: 22,
-              ),
+              Divider(height: 32, color: hairline, indent: 22, endIndent: 22),
               if (player.current.id == track.id)
                 Pressable(
                   onTap: () {
@@ -1075,7 +1066,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        MIcon(
                           CupertinoIcons.slider_horizontal_3,
                           color: dim,
                           size: 21,
@@ -1095,7 +1086,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                         ),
                         Text('${player.rate}×', style: type(14, weight: 650)),
                         const SizedBox(width: 8),
-                        const Icon(
+                        MIcon(
                           CupertinoIcons.chevron_right,
                           color: dim,
                           size: 15,
@@ -1150,7 +1141,7 @@ class _TonePanelState extends State<_TonePanel> {
                 IconButton(
                   tooltip: 'Назад',
                   onPressed: widget.back,
-                  icon: const Icon(
+                  icon: MIcon(
                     CupertinoIcons.chevron_left,
                     color: white,
                     size: 19,
@@ -1167,7 +1158,7 @@ class _TonePanelState extends State<_TonePanel> {
               IconButton(
                 tooltip: 'Закрыть',
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(CupertinoIcons.xmark, size: 18, color: dim),
+                icon: MIcon(CupertinoIcons.xmark, size: 18, color: dim),
               ),
             ],
           ),
@@ -1176,7 +1167,7 @@ class _TonePanelState extends State<_TonePanel> {
           margin: const EdgeInsets.symmetric(horizontal: 20),
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xff171717),
+            color: tone(0.09),
             borderRadius: BorderRadius.circular(26),
           ),
           child: Stack(
@@ -1325,7 +1316,7 @@ class _TempoPanel extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
-                          color: i == index ? white : const Color(0xff141414),
+                          color: i == index ? white : tone(0.078),
                           borderRadius: BorderRadius.circular(15),
                           border: Border.all(
                             color: i == index ? white : hairline,
@@ -1377,7 +1368,7 @@ class _RateDial extends CustomPainter {
       final w = (1 - (v * 4 - value).abs() * 3).clamp(0.0, 1.0);
       pen
         ..color = Color.lerp(
-          v * 4 <= value ? const Color(0xffbababa) : const Color(0xff454545),
+          v * 4 <= value ? tone(0.729) : tone(0.271),
           white,
           w,
         )!
@@ -1412,7 +1403,7 @@ class _MusicLevel extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(17, 0, 17, 15),
         padding: const EdgeInsets.fromLTRB(4, 10, 14, 2),
         decoration: BoxDecoration(
-          color: const Color(0xff141414),
+          color: tone(0.078),
           border: Border.all(color: hairline),
           borderRadius: BorderRadius.circular(20),
         ),
@@ -1436,7 +1427,7 @@ class _MusicLevel extends StatelessWidget {
                       ? 'Включить звук Muse'
                       : 'Выключить звук Muse',
                   onPressed: player.muteMusic,
-                  icon: Icon(
+                  icon: MIcon(
                     level == 0
                         ? CupertinoIcons.speaker_slash_fill
                         : level < .5
@@ -1453,7 +1444,7 @@ class _MusicLevel extends StatelessWidget {
                       data: SliderTheme.of(context).copyWith(
                         trackHeight: 5,
                         activeTrackColor: white,
-                        inactiveTrackColor: const Color(0xff414141),
+                        inactiveTrackColor: tone(0.255),
                         thumbColor: white,
                         overlayColor: hairline,
                         thumbShape: const RoundSliderThumbShape(

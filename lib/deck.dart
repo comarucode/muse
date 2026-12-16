@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 
 import 'deck_specs.dart';
 import 'theme.dart';
+import 'skin_icons.dart';
 
 class DeckArt {
   final String title, artist;
@@ -29,10 +30,21 @@ class DeckArt {
     final (w, h, keys, cx, cy, span, _) = designs[index];
     final rec = ui.PictureRecorder();
     final c = Canvas(rec)..scale(2);
-    const black = Color(0xff0a0a0c),
-        paper = Color(0xfff1f0eb),
-        grey = Color(0xff99999f),
-        steel = Color(0xff222226);
+    // Home screen widgets wear the theme: its background and its text colour
+    // (swapped on the light designs). The stock theme keeps the old tones.
+    final stock =
+        Skin.i.background.toARGB32() == 0xFF000000 &&
+        Skin.i.text.toARGB32() == 0xFFFFFFFF;
+    final black = stock
+            ? const Color(0xff0a0a0c)
+            : Skin.i.background.withValues(alpha: 1),
+        paper = stock
+            ? const Color(0xfff1f0eb)
+            : Skin.i.text.withValues(alpha: 1),
+        white = stock ? const Color(0xFFFFFFFF) : paper,
+        dim = white.withValues(alpha: Skin.i.dimAlpha),
+        faint = white.withValues(alpha: Skin.i.faintAlpha);
+    const grey = Color(0xff99999f), steel = Color(0xff222226);
     final fg = [4, 8, 12].contains(index) ? black : white;
     final bg = fg == white ? black : paper;
     Paint paint(Color color) => Paint()
@@ -414,7 +426,7 @@ class DeckArt {
       final x = w * (cx - span / 2 + span * (j + .5) / keys.length), y = h * cy;
       final k = keys[j];
       if (k == 'p') dot(x, y, playSize / 2, fg);
-      final icon = switch (k) {
+      final original = switch (k) {
         'p' => playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
         'n' => CupertinoIcons.forward_end_fill,
         'b' => CupertinoIcons.backward_end_fill,
@@ -422,6 +434,8 @@ class DeckArt {
         'r' => CupertinoIcons.repeat,
         _ => CupertinoIcons.shuffle,
       };
+      // Home screen widgets follow the theme's glyphs (pictures stay in-app).
+      final icon = skinGlyph(original) ?? original;
       final size = k == 'p' ? playSize * .46 : iconSize;
       final active = k == 'r'
           ? repeat

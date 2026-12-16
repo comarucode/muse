@@ -66,7 +66,7 @@ class _SourcePickerState extends State<SourcePicker> {
                     width: widths[i],
                     top: 0,
                     bottom: 0,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: white,
                         borderRadius: BorderRadius.all(Radius.circular(18)),

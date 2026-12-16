@@ -157,7 +157,7 @@ class _ShpState extends State<ShpScreen> with WidgetsBindingObserver {
                         image: image,
                         fit: BoxFit.cover,
                         gaplessPlayback: true,
-                        color: const Color(0x99000000),
+                        color: veil(0.6),
                         colorBlendMode: BlendMode.darken,
                       ),
                     ),
@@ -235,15 +235,11 @@ class _ShpState extends State<ShpScreen> with WidgetsBindingObserver {
                   onPointerCancel: (_) => resetHide(),
                   child: Container(
                     height: panelHeight,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Color(0xAD000000),
-                          Color(0xED000000),
-                        ],
+                        colors: [Colors.transparent, veil(0.678), veil(0.929)],
                         stops: [0, .34, 1],
                       ),
                     ),
@@ -267,7 +263,7 @@ class _ShpState extends State<ShpScreen> with WidgetsBindingObserver {
                                 t.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: type(14, color: const Color(0xCCFFFFFF)),
+                                style: type(14, color: shade(0.8)),
                               ),
                               Tick(
                                 builder: (_, player) => Column(
@@ -315,8 +311,8 @@ class _ShpState extends State<ShpScreen> with WidgetsBindingObserver {
                                             () => captions = !captions,
                                           ),
                                     color: captions ? white : dim,
-                                    disabledColor: const Color(0x50FFFFFF),
-                                    icon: Icon(
+                                    disabledColor: shade(0.314),
+                                    icon: MIcon(
                                       captions && words != null
                                           ? CupertinoIcons.quote_bubble_fill
                                           : CupertinoIcons.quote_bubble,
@@ -358,7 +354,7 @@ class _ShpState extends State<ShpScreen> with WidgetsBindingObserver {
                                     tooltip: 'Выйти из ЩП',
                                     onPressed: () => Navigator.pop(context),
                                     color: white,
-                                    icon: const Icon(
+                                    icon: const MIcon(
                                       CupertinoIcons.xmark_circle,
                                       size: 26,
                                     ),

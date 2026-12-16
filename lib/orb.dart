@@ -5,6 +5,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'skin.dart';
+
 /// A ray-traced white wire planet with rings, drawn by a fragment shader.
 /// It has no frame: it floats on the page itself. It turns on its own, faster
 /// while [lively], and follows the scroll.
@@ -260,7 +262,7 @@ class _Time {
     press += ((pressing ? 1 : 0) - press) * min(1, dt * 9);
     // The tilt eases home once let go.
     if (!pressing) pitch *= exp(-dt * 2.2);
-    return value += dt * speed;
+    return value += dt * speed * Skin.i.orbSpeed;
   }
 }
 
@@ -308,7 +310,9 @@ class _OrbPainter extends CustomPainter {
       image,
       Rect.fromLTWH(0, 0, pw, ph),
       rect,
-      Paint()..filterQuality = FilterQuality.medium,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = Skin.i.orbFilter,
     );
     image.dispose();
     shader.dispose();

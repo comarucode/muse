@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'data.dart';
+import 'skin.dart';
 
 enum CoverStyle { vinyl, tiles, sphere, light, corona, dunes, orbit }
 
@@ -79,14 +80,6 @@ class Cover extends StatelessWidget {
   final double radius;
   final String? art;
 
-  /// Luminance with a little extra contrast.
-  static const _mono = ColorFilter.matrix([
-    0.30, 0.59, 0.11, 0, -18, //
-    0.30, 0.59, 0.11, 0, -18,
-    0.30, 0.59, 0.11, 0, -18,
-    0, 0, 0, 1, 0,
-  ]);
-
   static Future<void> warmUp() async {}
 
   Widget _image(ui.Image? image) => image == null
@@ -99,47 +92,50 @@ class Cover extends StatelessWidget {
 
   Widget _face(ui.Image? generated) {
     final url = art;
-    if (url == null) return _image(generated);
+    final tone = Skin.i.coverTone;
+    final filter = Skin.i.coverFilter;
+    // The generated art is drawn in black and white already; tint it only
+    // when the theme asks for a colour cast.
+    final made =
+        filter != null && (tone == CoverTone.accent || tone == CoverTone.sepia)
+        ? ColorFiltered(colorFilter: filter, child: _image(generated))
+        : _image(generated);
+    if (url == null) return made;
+    final photo = Image(
+      image: CachedArt.of(
+        url,
+        size == null
+            ? null
+            : size! * PlatformDispatcher.instance.views.first.devicePixelRatio,
+      ),
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      frameBuilder: (_, child, frame, sync) => AnimatedOpacity(
+        opacity: frame == null ? 0 : 1,
+        duration: sync ? Duration.zero : const Duration(milliseconds: 500),
+        child: child,
+      ),
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
         // The generated cover shows while the artwork loads or if it fails.
-        _image(generated),
-        ColorFiltered(
-          colorFilter: _mono,
-          child: Image(
-            image: CachedArt.of(
-              url,
-              size == null
-                  ? null
-                  : size! *
-                        PlatformDispatcher
-                            .instance
-                            .views
-                            .first
-                            .devicePixelRatio,
-            ),
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            frameBuilder: (_, child, frame, sync) => AnimatedOpacity(
-              opacity: frame == null ? 0 : 1,
-              duration: sync
-                  ? Duration.zero
-                  : const Duration(milliseconds: 500),
-              child: child,
-            ),
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          ),
-        ),
+        made,
+        filter == null
+            ? photo
+            : ColorFiltered(colorFilter: filter, child: photo),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    var radius = this.radius * Skin.i.coverRadius;
+    if (size != null) radius = min(radius, size! / 2);
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: const BorderSide(color: Color(0x1FFFFFFF)),
+      side: BorderSide(color: Skin.i.hairline),
     );
     final cached = CoverCache.peek(style, seed);
     return ClipRSuperellipse(

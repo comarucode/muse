@@ -67,8 +67,8 @@ class _PageScaffoldState extends State<PageScaffold> {
       : RefreshIndicator(
           onRefresh: widget.onRefresh!,
           edgeOffset: top,
-          color: ink,
-          backgroundColor: white,
+          color: onAccent,
+          backgroundColor: accent,
           child: list,
         );
 
@@ -137,7 +137,7 @@ class _PageScaffoldState extends State<PageScaffold> {
                 blur: 18,
                 tint: 0.03,
                 child: ColoredBox(
-                  color: const Color(0x80000000),
+                  color: veil(0.502),
                   child: SafeArea(
                     bottom: false,
                     child: Stack(
@@ -243,9 +243,9 @@ class TrackRow extends StatelessWidget {
                       : const SizedBox(key: ValueKey('none')),
                 ),
                 if (track.locked)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(right: 14),
-                    child: Icon(
+                    child: MIcon(
                       CupertinoIcons.lock_fill,
                       size: 16,
                       color: white,
@@ -287,7 +287,7 @@ class GlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = solid ? Colors.black : Colors.white;
+    final color = solid ? onAccent : white;
     final face = SizedBox.square(
       dimension: size,
       child: Center(
@@ -297,8 +297,9 @@ class GlassButton extends StatelessWidget {
                 waiting: waiting,
                 size: size * 0.43,
                 color: color,
+                solid: solid,
               )
-            : Icon(icon, size: size * 0.44, color: color),
+            : MIcon(icon, size: size * 0.44, color: color, keepColor: solid),
       ),
     );
     return Semantics(
@@ -310,17 +311,19 @@ class GlassButton extends StatelessWidget {
         depth: solid ? 0.1 : -0.12,
         child: solid
             ? DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
+                decoration: ShapeDecoration(
+                  color: accent,
+                  shape: Skin.i.buttonBorder(size),
                 ),
                 child: face,
               )
             : DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x66FFFFFF)),
+                decoration: ShapeDecoration(
+                  color: ink,
+                  shape: Skin.i.buttonBorder(
+                    size,
+                    side: BorderSide(color: shade(0.4)),
+                  ),
                 ),
                 child: face,
               ),
@@ -348,7 +351,7 @@ class GlassSegmented extends StatelessWidget {
       radius: 24,
       tint: 0,
       child: ColoredBox(
-        color: const Color(0x2E000000),
+        color: veil(0.18),
         child: SizedBox(
           height: 46,
           child: Padding(
@@ -362,10 +365,12 @@ class GlassSegmented extends StatelessWidget {
                   child: FractionallySizedBox(
                     widthFactor: 1 / n,
                     heightFactor: 1,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: white,
-                        borderRadius: BorderRadius.all(Radius.circular(20)),
+                        color: accent,
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(Skin.i.radius(20)),
+                        ),
                       ),
                     ),
                   ),
@@ -389,7 +394,7 @@ class GlassSegmented extends StatelessWidget {
                                 style: type(
                                   14,
                                   weight: i == index ? 600 : 500,
-                                  color: i == index ? ink : white,
+                                  color: i == index ? onAccent : white,
                                 ),
                                 child: Text(label),
                               ),

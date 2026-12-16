@@ -43,7 +43,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.byType(ListTile), findsNWidgets(3));
+    expect(find.byType(ListTile), findsNWidgets(4));
     await t.tap(find.text('О приложении'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 650));

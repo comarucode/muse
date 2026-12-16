@@ -20,6 +20,15 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
   bool get arrows =>
       widget.icon == CupertinoIcons.shuffle ||
       widget.icon == CupertinoIcons.repeat;
+  String get _id => switch (widget.icon) {
+    CupertinoIcons.shuffle => 'shuffle',
+    CupertinoIcons.repeat => 'repeat',
+    CupertinoIcons.moon => 'sleep',
+    CupertinoIcons.photo_on_rectangle => 'shp',
+    CupertinoIcons.quote_bubble_fill => 'lyrics_fill',
+    CupertinoIcons.quote_bubble => 'lyrics',
+    _ => 'more',
+  };
   bool get pulse =>
       widget.icon == CupertinoIcons.ellipsis ||
       widget.icon == CupertinoIcons.photo_on_rectangle;
@@ -69,7 +78,7 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
                         return Stack(
                           alignment: Alignment.bottomCenter,
                           children: [
-                            const Icon(
+                            MIcon(
                               CupertinoIcons.quote_bubble,
                               size: 23,
                               color: dim,
@@ -79,7 +88,7 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
                                 child: Align(
                                   heightFactor: v,
                                   alignment: Alignment.bottomCenter,
-                                  child: const Icon(
+                                  child: MIcon(
                                     CupertinoIcons.quote_bubble_fill,
                                     size: 23,
                                     color: white,
@@ -90,14 +99,43 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
                         );
                       },
                     )
+                  : replaced(_id)
+                  ? AnimatedBuilder(
+                      animation: ctl,
+                      builder: (_, _) {
+                        final v = Curves.easeOutCubic.transform(ctl.value);
+                        final on = pulse ? 0.0 : v;
+                        final id = _id == 'sleep' && widget.on
+                            ? 'sleep_on'
+                            : _id;
+                        return Transform.scale(
+                          scale: pulse ? 1 + .18 * sin(pi * v) : 1,
+                          child: SkinGlyph(
+                            id: id,
+                            original: appIcon(id)!.glyph,
+                            size: 24,
+                            color: iconPaint(
+                              id,
+                              Color.lerp(dim, white, pulse ? .0 : on)!,
+                            ),
+                          ),
+                        );
+                      },
+                    )
                   : AnimatedBuilder(
                       animation: ctl,
-                      builder: (_, _) => CustomPaint(
-                        size: Size.square(arrows ? 36 : 24),
-                        painter: _ModePainter(
-                          widget.icon,
-                          ctl.value,
-                          widget.on,
+                      builder: (_, _) => SizedBox.square(
+                        dimension: (arrows ? 36 : 24) * iconScale(_id),
+                        child: FittedBox(
+                          child: CustomPaint(
+                            size: Size.square(arrows ? 36 : 24),
+                            painter: _ModePainter(
+                              widget.icon,
+                              ctl.value,
+                              widget.on,
+                              iconPaint(_id, white),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -110,13 +148,16 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
 }
 
 class _ModePainter extends CustomPainter {
-  _ModePainter(this.icon, this.t, this.on);
+  _ModePainter(this.icon, this.t, this.on, this.fg);
   final IconData icon;
+  final Color fg;
+  Color get _dim => fg.withValues(alpha: Skin.i.dimAlpha * fg.a);
+  Color _tone(double k) => Color.lerp(ink, fg.withValues(alpha: 1), k)!;
   final double t;
   final bool on;
   @override
   bool shouldRepaint(_ModePainter old) =>
-      old.icon != icon || old.t != t || old.on != on;
+      old.icon != icon || old.t != t || old.on != on || old.fg != fg;
   // The paths and chevrons never move. Reveal the active ink along the
   // shafts, staggering the two strokes instead of turning their tips.
   void _transport(Canvas c, Size size) {
@@ -138,7 +179,7 @@ class _ModePainter extends CustomPainter {
       if (active) {
         c.drawRRect(
           RRect.fromRectAndRadius(box, const Radius.circular(11)),
-          Paint()..color = white,
+          Paint()..color = fg,
         );
       }
       void line(
@@ -175,14 +216,14 @@ class _ModePainter extends CustomPainter {
           );
         }
 
-        pen.color = active ? const Color(0xff777777) : const Color(0xffa4a4aa);
+        pen.color = active ? _tone(0.467) : _tone(0.651);
         stroke(n);
         head();
         if (active) {
           pen.color = ink;
           stroke(n * progress);
           pen.color = Color.lerp(
-            const Color(0xff777777),
+            _tone(0.467),
             ink,
             ((progress - .65) / .35).clamp(0.0, 1.0),
           )!;
@@ -259,7 +300,7 @@ class _ModePainter extends CustomPainter {
   void paint(Canvas c, Size s) {
     final a = Curves.easeInOutCubic.transform(t);
     final flash = sin(pi * t).clamp(0.0, 1.0);
-    final color = Color.lerp(dim, white, on ? min(1.0, t * 3) : t)!;
+    final color = Color.lerp(_dim, fg, on ? min(1.0, t * 3) : t)!;
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.95
@@ -280,7 +321,7 @@ class _ModePainter extends CustomPainter {
       c.drawPath(moon, p..strokeWidth = 1.65);
       c.save();
       c.clipRect(Rect.fromLTRB(0, 23 - 23 * a, 24, 24));
-      c.drawPath(moon, Paint()..color = white);
+      c.drawPath(moon, Paint()..color = fg);
       c.restore();
       if (a > 0) {
         final star = Path()
@@ -289,11 +330,11 @@ class _ModePainter extends CustomPainter {
           ..quadraticBezierTo(17.6, 8.6, 17, 12)
           ..quadraticBezierTo(16.4, 8.6, 13, 8)
           ..quadraticBezierTo(16.4, 7.4, 17, 4);
-        c.drawPath(star, Paint()..color = white.withValues(alpha: a));
+        c.drawPath(star, Paint()..color = fg.withValues(alpha: a));
       }
     } else if (icon == CupertinoIcons.photo_on_rectangle) {
       p
-        ..color = Color.lerp(dim, white, flash)!
+        ..color = Color.lerp(_dim, fg, flash)!
         ..strokeWidth = 1.65;
       c.drawRRect(
         RRect.fromRectAndRadius(
@@ -326,7 +367,7 @@ class _ModePainter extends CustomPainter {
         c.drawCircle(
           Offset(4 + 8.0 * i, 12 - 3 * v),
           1.85 + .65 * v,
-          Paint()..color = Color.lerp(dim, white, v)!,
+          Paint()..color = Color.lerp(_dim, fg, v)!,
         );
       }
     }
@@ -419,7 +460,7 @@ class _LyricsStageState extends State<_LyricsStage>
                       shaderCallback: (r) => LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: const [white, Colors.transparent],
+                        colors: [shade(1), shade(0)],
                         stops: [
                           (v * 1.35 - .35).clamp(0.0, 1.0),
                           (v * 1.35).clamp(0.0, 1.0),

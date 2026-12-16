@@ -158,7 +158,7 @@ class _AmbientState extends State<AmbientScreen>
   Widget build(BuildContext context) {
     final p = PlayerScope.of(context);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: ink,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -217,7 +217,7 @@ class _AmbientState extends State<AmbientScreen>
                         children: [
                           IconButton(
                             tooltip: 'Закрыть сияние',
-                            icon: const Icon(
+                            icon: MIcon(
                               CupertinoIcons.chevron_down,
                               color: white,
                             ),
@@ -242,7 +242,7 @@ class _AmbientState extends State<AmbientScreen>
                                     setState(() => drops = !drops);
                                     arm();
                                   },
-                            icon: const Icon(
+                            icon: MIcon(
                               CupertinoIcons.square_stack_3d_up,
                               color: white,
                               size: 21,
@@ -254,11 +254,11 @@ class _AmbientState extends State<AmbientScreen>
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.fromLTRB(24, 16, 24, 18),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0xe6000000)],
+                          colors: [Colors.transparent, veil(0.902)],
                         ),
                       ),
                       child: Column(
@@ -307,7 +307,7 @@ class _AmbientState extends State<AmbientScreen>
                           ),
                           Row(
                             children: [
-                              const Icon(
+                              MIcon(
                                 CupertinoIcons.sun_min,
                                 color: dim,
                                 size: 16,
@@ -326,7 +326,7 @@ class _AmbientState extends State<AmbientScreen>
                                       'Яркость эффекта ${(v * 100).round()}%',
                                 ),
                               ),
-                              const Icon(
+                              MIcon(
                                 CupertinoIcons.sun_max,
                                 color: dim,
                                 size: 19,
@@ -471,13 +471,14 @@ class SilkPainter extends CustomPainter {
 }
 
 class SilkIcon extends CustomPainter {
-  const SilkIcon();
+  const SilkIcon([this.color]);
+  final Color? color;
   @override
-  bool shouldRepaint(SilkIcon old) => false;
+  bool shouldRepaint(SilkIcon old) => old.color != color;
   @override
   void paint(Canvas canvas, Size s) {
     final pen = Paint()
-      ..color = dim
+      ..color = color ?? dim
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;

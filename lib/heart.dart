@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'data.dart';
 import 'player.dart';
+import 'skin_icons.dart';
 import 'theme.dart';
 
 class LikeButton extends StatelessWidget {
@@ -57,10 +58,46 @@ class _HeartState extends State<HeartMark> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: widget.size,
-    child: CustomPaint(painter: HeartPainter(c, widget.on)),
-  );
+  Widget build(BuildContext context) {
+    final id = widget.on ? 'heart_fill' : 'heart';
+    if (replaced('heart') || replaced('heart_fill')) {
+      // A chosen glyph or picture keeps a springy pop instead of the burst.
+      return SizedBox.square(
+        dimension: widget.size,
+        child: OverflowBox(
+          maxWidth: widget.size * 3,
+          maxHeight: widget.size * 3,
+          child: AnimatedBuilder(
+            animation: c,
+            builder: (_, child) => Transform.scale(
+              scale: widget.on
+                  ? .7 + .3 * Curves.elasticOut.transform(c.value)
+                  : 1 - .2 * math.sin(math.pi * c.value),
+              child: child,
+            ),
+            child: SkinGlyph(
+              id: id,
+              original: appIcon(id)!.glyph,
+              size: widget.size,
+              color: iconPaint(id, white),
+            ),
+          ),
+        ),
+      );
+    }
+    final s = widget.size * iconScale(id);
+    return SizedBox.square(
+      dimension: widget.size,
+      child: OverflowBox(
+        maxWidth: s,
+        maxHeight: s,
+        child: SizedBox.square(
+          dimension: s,
+          child: CustomPaint(painter: HeartPainter(c, widget.on)),
+        ),
+      ),
+    );
+  }
 }
 
 class HeartPainter extends CustomPainter {
@@ -85,7 +122,9 @@ class HeartPainter extends CustomPainter {
     final paint = Paint()
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    Color color(double k) => white.withValues(alpha: (k * alpha).clamp(0, 1));
+    final base = iconPaint(on ? 'heart_fill' : 'heart', white);
+    Color color(double k) =>
+        base.withValues(alpha: (k * alpha * base.a).clamp(0, 1));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(size.shortestSide);
