@@ -24,7 +24,7 @@ import 'library.dart';
 
 /// What can be done with a track: opened by holding a finger on it.
 Future<void> showTrackActions(BuildContext context, Track track) {
-  HapticFeedback.mediumImpact();
+  Haptics.mediumImpact();
   final player = PlayerScope.of(context);
   return showMuseSheet(
     context,
@@ -130,7 +130,7 @@ Widget _choice(String label, bool selected, VoidCallback tap) => Semantics(
   button: true,
   child: Pressable(
     onTap: () {
-      HapticFeedback.selectionClick();
+      Haptics.selectionClick();
       tap();
     },
     child: AnimatedContainer(
@@ -187,7 +187,7 @@ class _SleepState extends State<_SleepPanel> {
 
   void choose(int n) {
     if (n == minutes) return;
-    HapticFeedback.selectionClick();
+    Haptics.selectionClick();
     setState(() => minutes = n);
   }
 
@@ -217,7 +217,7 @@ class _SleepState extends State<_SleepPanel> {
     }
 
     void apply({bool end = false}) {
-      HapticFeedback.mediumImpact();
+      Haptics.mediumImpact();
       p.sleep(
         after: end ? null : Duration(minutes: minutes),
         endOfTrack: end,
@@ -360,7 +360,7 @@ class _RunningSleep extends StatelessWidget {
         onPressed: n < 0 && seconds <= 300
             ? null
             : () {
-                HapticFeedback.selectionClick();
+                Haptics.selectionClick();
                 p.extendSleep(n);
               },
         child: Text(
@@ -846,7 +846,7 @@ class _TrackSheetState extends State<_TrackSheet> {
       Pressable(
         depth: .025,
         onTap: () {
-          HapticFeedback.selectionClick();
+          Haptics.selectionClick();
           tap();
         },
         child: Padding(
@@ -1056,7 +1056,7 @@ class _TrackSheetState extends State<_TrackSheet> {
               if (player.current.id == track.id)
                 Pressable(
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    Haptics.selectionClick();
                     setState(() => tuning = true);
                   },
                   child: Padding(
@@ -1197,7 +1197,7 @@ class _TonePanelState extends State<_TonePanel> {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            Haptics.selectionClick();
                             setState(() => tempo = v);
                           },
                           child: SizedBox(
@@ -1305,7 +1305,7 @@ class _TempoPanel extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
                         if (rate != player.rate) {
-                          HapticFeedback.selectionClick();
+                          Haptics.selectionClick();
                           player.changeRate(rate);
                         }
                       },

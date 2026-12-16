@@ -156,7 +156,7 @@ class _WordsState extends State<_Words> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    Haptics.selectionClick();
                     if (selected) {
                       showOriginal();
                     } else {
@@ -368,7 +368,7 @@ class _WordsState extends State<_Words> {
                                 behavior: HitTestBehavior.opaque,
                                 onTap: timed && p.canSeek
                                     ? () {
-                                        HapticFeedback.selectionClick();
+                                        Haptics.selectionClick();
                                         resume?.cancel();
                                         holding = false;
                                         p.seek(

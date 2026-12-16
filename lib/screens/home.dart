@@ -1,7 +1,6 @@
 import 'wave_style.dart';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../cover.dart';
 import '../data.dart';
@@ -56,7 +55,7 @@ class HomeScreen extends StatelessWidget {
                   return Pressable(
                     depth: 0.06,
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      Haptics.selectionClick();
                       chooseArtist(context, t);
                     },
                     child: SizedBox(
@@ -133,7 +132,7 @@ class _Wave extends StatelessWidget {
           size: 68,
           solid: true,
           onTap: () {
-            HapticFeedback.mediumImpact();
+            Haptics.mediumImpact();
             if (player.wave) {
               player.toggle();
             } else {

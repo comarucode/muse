@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../cover.dart';
 import '../data.dart';
@@ -51,7 +50,7 @@ class ForYou extends StatelessWidget {
                       child: Pressable(
                         depth: 0.08,
                         onTap: () {
-                          HapticFeedback.mediumImpact();
+                          Haptics.mediumImpact();
                           player.play(queue.first, queue);
                         },
                         child: Container(
@@ -137,7 +136,7 @@ class _Shelf extends StatelessWidget {
             child: Pressable(
               depth: 0.05,
               onTap: () {
-                HapticFeedback.selectionClick();
+                Haptics.selectionClick();
                 player.play(t, queue);
               },
               onLongPress: () => showTrackActions(context, t),

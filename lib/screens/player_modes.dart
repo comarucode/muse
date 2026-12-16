@@ -61,15 +61,17 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          HapticFeedback.selectionClick();
+          Haptics.selectionClick();
           if (pulse) ctl.forward(from: 0);
           widget.onTap();
         },
         child: SizedBox(
-          width: 50,
-          height: 48,
+          width: 50 * Skin.i.player.modeSize,
+          height: 48 * Skin.i.player.modeSize,
           child: Center(
-            child: RepaintBoundary(
+            child: Transform.scale(
+              scale: Skin.i.player.modeSize,
+              child: RepaintBoundary(
               child: lyric
                   ? AnimatedBuilder(
                       animation: ctl,
@@ -91,7 +93,9 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
                                   child: MIcon(
                                     CupertinoIcons.quote_bubble_fill,
                                     size: 23,
-                                    color: white,
+                                    color: Skin.i.player.modeAccent
+                                        ? accent
+                                        : white,
                                   ),
                                 ),
                               ),
@@ -116,7 +120,11 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
                             size: 24,
                             color: iconPaint(
                               id,
-                              Color.lerp(dim, white, pulse ? .0 : on)!,
+                              Color.lerp(
+                                dim,
+                                Skin.i.player.modeAccent ? accent : white,
+                                pulse ? .0 : on,
+                              )!,
                             ),
                           ),
                         );
@@ -133,12 +141,15 @@ class _ModeState extends State<_Mode> with SingleTickerProviderStateMixin {
                               widget.icon,
                               ctl.value,
                               widget.on,
-                              iconPaint(_id, white),
+                              widget.on && Skin.i.player.modeAccent
+                                  ? accent
+                                  : iconPaint(_id, white),
                             ),
                           ),
                         ),
                       ),
                     ),
+              ),
             ),
           ),
         ),

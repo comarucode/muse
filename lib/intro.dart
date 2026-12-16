@@ -50,7 +50,7 @@ class _IntroState extends State<Intro>
     _t.addListener(() {
       if (!_ticked && _t.value >= _open) {
         _ticked = true;
-        HapticFeedback.lightImpact();
+        Haptics.lightImpact();
       }
     });
     _startWhenVisible();

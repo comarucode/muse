@@ -187,7 +187,7 @@ class _PickerState extends State<_Picker> {
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, i) => GestureDetector(
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    Haptics.selectionClick();
                     _set(
                       HSVColor.fromColor(
                         swatches[i].withValues(alpha: hsv.alpha),

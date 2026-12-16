@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'skin.dart';
 
-export 'skin.dart' show Skin;
+export 'skin.dart' show Skin, Haptics;
 export 'skin_icons.dart' show MIcon;
 
 // Named for the original black-and-white look; they follow the skin now.

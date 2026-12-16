@@ -594,7 +594,7 @@ class _ArtistProfileState extends State<ArtistProfile> {
                       return IconButton(
                         tooltip: liked ? 'Убрать из любимых' : 'Любимый артист',
                         onPressed: () {
-                          HapticFeedback.selectionClick();
+                          Haptics.selectionClick();
                           likes.toggle(name, art, primary);
                         },
                         icon: HeartMark(on: liked, size: 25),

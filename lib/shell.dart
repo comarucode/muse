@@ -1,3 +1,4 @@
+import 'player_look.dart';
 import 'player_morph.dart';
 
 import 'package:flutter/cupertino.dart';
@@ -97,7 +98,7 @@ class _ShellState extends State<Shell> {
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeOutCubic,
                 child: _Dock(_tab, (i) {
-                  HapticFeedback.selectionClick();
+                  Haptics.selectionClick();
                   setState(() {
                     _dir = i >= _tab ? 1 : -1;
                     _tab = i;
@@ -213,7 +214,20 @@ class _Dock extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _island(24, const MiniPlayer()),
+      switch (Skin.i.player.mini) {
+        MiniStyle.card => _island(24, const MiniPlayer()),
+        MiniStyle.pill => _island(31, const MiniPlayer()),
+        MiniStyle.flat => DecoratedBox(
+          decoration: ShapeDecoration(
+            color: panel,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(Skin.i.radius(12)),
+              side: BorderSide(color: hairline),
+            ),
+          ),
+          child: const MiniPlayer(),
+        ),
+      },
       const SizedBox(height: 10),
       _island(29, _TabBar(index, onSelect)),
     ],
@@ -227,6 +241,7 @@ class MiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = PlayerScope.of(context);
     final t = player.current;
+    final look = Skin.i.player;
     void open() => Navigator.push(context, nowPlayingRoute());
 
     Widget swap(Widget child, Object key) => AnimatedSwitcher(
@@ -243,7 +258,7 @@ class MiniPlayer extends StatelessWidget {
       onHorizontalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v.abs() < 350) return;
-        HapticFeedback.selectionClick();
+        Haptics.selectionClick();
         // Left for the next song, right for the one before.
         player.skip(v < 0 ? 1 : -1);
       },
@@ -261,17 +276,22 @@ class MiniPlayer extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
               child: Row(
                 children: [
-                  PlayerMorph(
-                    PlayerPart.artwork,
-                    child: swap(
-                      SizedBox.square(
-                        dimension: 40,
-                        child: Cover.track(t, radius: 11),
+                  if (look.miniCover) ...[
+                    PlayerMorph(
+                      PlayerPart.artwork,
+                      child: swap(
+                        SizedBox.square(
+                          dimension: 40,
+                          child: look.miniRound
+                              ? ClipOval(child: Cover.track(t, radius: 0))
+                              : Cover.track(t, radius: 11),
+                        ),
+                        'c${t.id}',
                       ),
-                      'c${t.id}',
                     ),
-                  ),
-                  const SizedBox(width: 12),
+                    const SizedBox(width: 12),
+                  ] else
+                    const SizedBox(width: 6),
                   Expanded(
                     child: PlayerMorph(
                       PlayerPart.label,
@@ -286,25 +306,34 @@ class MiniPlayer extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: type(15, weight: 600),
                             ),
-                            const SizedBox(height: 1),
-                            Text(
-                              t.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type(12.5, color: dim),
-                            ),
+                            if (look.miniArtist) ...[
+                              const SizedBox(height: 1),
+                              Text(
+                                t.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type(12.5, color: dim),
+                              ),
+                            ],
                           ],
                         ),
                         't${t.id}',
                       ),
                     ),
                   ),
+                  if (look.miniPrevious)
+                    SkipButton(
+                      previous: true,
+                      size: 19,
+                      hit: 44,
+                      onTap: () => player.previous(),
+                    ),
                   PlayerMorph(
                     PlayerPart.play,
                     child: Pressable(
                       depth: 0.14,
                       onTap: () {
-                        HapticFeedback.lightImpact();
+                        Haptics.lightImpact();
                         player.toggle();
                       },
                       // The one filled thing in the bar: it takes the accent,
@@ -330,14 +359,17 @@ class MiniPlayer extends StatelessWidget {
                       ),
                     ),
                   ),
-                  PlayerMorph(
-                    PlayerPart.next,
-                    child: SkipButton(
-                      size: 19,
-                      hit: 44,
-                      onTap: () => player.skip(1),
-                    ),
-                  ),
+                  if (look.miniNext)
+                    PlayerMorph(
+                      PlayerPart.next,
+                      child: SkipButton(
+                        size: 19,
+                        hit: 44,
+                        onTap: () => player.skip(1),
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 6),
                 ],
               ),
             ),

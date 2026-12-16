@@ -10,7 +10,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'player_look.dart';
 import 'store.dart';
+
+export 'player_look.dart';
 
 /// How a single icon of the app is drawn. Everything is optional: an empty
 /// look keeps the original glyph.
@@ -182,6 +185,9 @@ class Skin extends ChangeNotifier {
   bool intro = true, tabLabels = false, miniProgress = true;
   Set<String> hiddenButtons = {};
 
+  /// Layout of the full and the mini player.
+  PlayerLook player = PlayerLook();
+
   /// Bumped on every change, for widgets that cache what they draw.
   int revision = 0;
 
@@ -248,6 +254,7 @@ class Skin extends ChangeNotifier {
     'tabLabels': tabLabels,
     'miniProgress': miniProgress,
     'hidden': hiddenButtons.toList()..sort(),
+    'player': player.toJson(),
   };
 
   /// Applies [data] over the defaults. Unknown or broken fields are ignored.
@@ -317,6 +324,7 @@ class Skin extends ChangeNotifier {
         for (final v in data['hidden'] as List)
           if (v is String) v,
     };
+    player = PlayerLook.fromJson(data['player']);
   }
 
   void _defaults() {
@@ -355,6 +363,7 @@ class Skin extends ChangeNotifier {
     tabLabels = false;
     miniProgress = true;
     hiddenButtons = {};
+    player = PlayerLook();
   }
 
   Future<void> load() async {
@@ -454,9 +463,10 @@ class Skin extends ChangeNotifier {
 
   /// Takes the colours, type and shapes of a preset, keeps per-icon edits.
   void applyPreset(SkinPreset p) {
-    final keep = icons;
+    final keep = icons, layout = player;
     _read(p.data);
     icons = keep;
+    player = layout;
     _changed();
   }
 
@@ -841,4 +851,19 @@ void refreshTree() {
     });
   }
   SchedulerBinding.instance.ensureVisualUpdate();
+}
+
+/// [HapticFeedback] that keeps quiet when the user turned vibration off.
+abstract final class Haptics {
+  static bool get _on => Skin.i.player.haptics;
+  static Future<void> lightImpact() =>
+      _on ? HapticFeedback.lightImpact() : Future.value();
+  static Future<void> mediumImpact() =>
+      _on ? HapticFeedback.mediumImpact() : Future.value();
+  static Future<void> heavyImpact() =>
+      _on ? HapticFeedback.heavyImpact() : Future.value();
+  static Future<void> selectionClick() =>
+      _on ? HapticFeedback.selectionClick() : Future.value();
+  static Future<void> vibrate() =>
+      _on ? HapticFeedback.vibrate() : Future.value();
 }

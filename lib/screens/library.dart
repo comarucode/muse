@@ -214,7 +214,7 @@ class _Tabs extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {
-                HapticFeedback.selectionClick();
+                Haptics.selectionClick();
                 onChanged(i);
               },
               child: Padding(
@@ -275,7 +275,7 @@ class _Collections extends StatelessWidget {
               liked.isEmpty ? catalog.tracks.take(3).toList() : liked,
               count: liked.length,
               onTap: () {
-                HapticFeedback.selectionClick();
+                Haptics.selectionClick();
                 if (liked.isNotEmpty) {
                   Navigator.push(
                     context,
@@ -284,7 +284,7 @@ class _Collections extends StatelessWidget {
                 }
               },
               onPlay: () {
-                HapticFeedback.mediumImpact();
+                Haptics.mediumImpact();
                 if (liked.isNotEmpty) player.play(liked.first, liked);
               },
             ),
@@ -354,7 +354,7 @@ class _Tile extends StatelessWidget {
       child: Pressable(
         depth: 0.04,
         onTap: () {
-          HapticFeedback.selectionClick();
+          Haptics.selectionClick();
           Navigator.push(context, _playlistRoute(p, own));
         },
         child: Column(
@@ -394,7 +394,7 @@ class _NewTile extends StatelessWidget {
     child: Pressable(
       depth: 0.04,
       onTap: () async {
-        HapticFeedback.selectionClick();
+        Haptics.selectionClick();
         final name = await askName(context);
         if (name != null) Playlists.instance.create(name);
       },
@@ -705,7 +705,7 @@ class _PlaylistPage extends StatelessWidget {
 
     void start(bool shuffle) {
       if (playable.isEmpty) return;
-      HapticFeedback.mediumImpact();
+      Haptics.mediumImpact();
       player.shuffle = shuffle;
       player.play(
         shuffle ? playable[Random().nextInt(playable.length)] : playable.first,

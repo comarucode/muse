@@ -82,7 +82,7 @@ class _SourcePickerState extends State<SourcePicker> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              Haptics.selectionClick();
                               widget.onChanged(s);
                             },
                             child: SizedBox(

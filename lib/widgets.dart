@@ -180,10 +180,10 @@ class TrackRow extends StatelessWidget {
       child: InkWell(
         onTap: () {
           if (track.locked) {
-            HapticFeedback.heavyImpact();
+            Haptics.heavyImpact();
             return;
           }
-          HapticFeedback.selectionClick();
+          Haptics.selectionClick();
           // The song already on: show it rather than start it over.
           if (active && player.started && !player.failed) {
             if (!player.playing) player.toggle();
@@ -385,7 +385,7 @@ class GlassSegmented extends StatelessWidget {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              Haptics.selectionClick();
                               onChanged(i);
                             },
                             child: Center(
@@ -446,7 +446,7 @@ class ChartRow extends StatelessWidget {
       child: Pressable(
         depth: 0.02,
         onTap: () {
-          HapticFeedback.selectionClick();
+          Haptics.selectionClick();
           player.play(track, queue);
         },
         onLongPress: () => showTrackActions(context, track),

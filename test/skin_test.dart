@@ -59,6 +59,30 @@ void main() {
     expect(glyph('pb:heart')?.data.fontFamily, 'PhosphorBold');
   });
 
+  test('player layout survives export, presets and themes', () {
+    for (final name in PlayerLook.presets.keys) {
+      final p = PlayerLook.preset(name);
+      expect(PlayerLook.fromJson(p.toJson()).toJson(), p.toJson(), reason: name);
+    }
+    Skin.i.change((s) {
+      s.player = PlayerLook.preset('Пластинка');
+      s.player.strip = ['more', 'lyrics'];
+      s.player.headerText = 'ночной эфир';
+    });
+    expect(Skin.i.player.strip, ['more', 'lyrics']);
+    final code = Skin.i.export();
+    Skin.i.reset();
+    expect(Skin.i.player.artShape, ArtShape.rounded);
+    expect(Skin.i.import(code), isTrue);
+    expect(Skin.i.player.artShape, ArtShape.vinyl);
+    expect(Skin.i.player.headerText, 'ночной эфир');
+    // Unknown and missing buttons are filled back in, in default order.
+    expect(Skin.i.player.strip, ['more', 'lyrics', 'shp', 'silk', 'sleep']);
+    // A colour theme leaves the layout alone.
+    Skin.i.applyPreset(presets[2]);
+    expect(Skin.i.player.artShape, ArtShape.vinyl);
+  });
+
   test('old themes map onto the new fonts, sets and planets', () {
     expect(
       Skin.i.import('{"v": 1, "font": "mono", "iconSet": "original"}'),
@@ -192,7 +216,8 @@ void main() {
       'Иконки',
       'Формы и обложки',
       'Стекло',
-      'Плеер и навигация',
+      'Плеер',
+      'Навигация',
       'Анимации',
       'Обмен и сброс',
     ]) {

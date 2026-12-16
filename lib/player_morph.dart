@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:math' show max;
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
@@ -7,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'cover.dart';
 import 'motion.dart';
 import 'player.dart';
+import 'player_look.dart';
+import 'skin.dart' show Skin;
 import 'theme.dart';
 
 const artworkCurve = Cubic(.27, .06, .25, 1);
@@ -57,28 +60,56 @@ class PlayerMorph extends StatelessWidget {
             double mix(double a, double b) => ui.lerpDouble(a, b, v)!;
             switch (part) {
               case PlayerPart.artwork:
-                return Cover.track(
-                  track,
-                  radius: mix(11, player.playing ? 22 : 19.8),
+                final look = Skin.i.player;
+                return LayoutBuilder(
+                  builder: (_, box) {
+                    // Radii are scaled by the theme inside Cover; undo that
+                    // for the round shapes so they stay round.
+                    final half =
+                        box.maxWidth / 2 / max(Skin.i.coverRadius, .01);
+                    final from = look.miniRound ? half : 11.0;
+                    final to = switch (look.artShape) {
+                      ArtShape.rounded =>
+                        look.artRadius *
+                            (player.playing || !look.artBreath ? 1 : .9),
+                      ArtShape.square => 0.0,
+                      ArtShape.circle || ArtShape.vinyl => half,
+                    };
+                    return Cover.track(track, radius: mix(from, to));
+                  },
                 );
               case PlayerPart.play:
+                final look = Skin.i.player;
+                // The mini button is always filled; the big one may not be.
+                final filled = look.playStyle == PlayStyle.solid;
+                final end = switch (look.playStyle) {
+                  PlayStyle.solid => onAccent,
+                  PlayStyle.outline => accent,
+                  _ => white,
+                };
                 return DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: accent,
-                    shape: Skin.i.buttonBorder(mix(34, 62)),
+                    color: filled ? accent : accent.withValues(alpha: 1 - v),
+                    shape: Skin.i.buttonBorder(mix(34, look.playSize)),
                   ),
                   child: Center(
                     child: PlayPauseIcon(
                       waiting: player.waiting,
                       playing: player.playing,
-                      color: onAccent,
+                      color: Color.lerp(onAccent, end, v),
                       solid: true,
-                      size: mix(15, 26.66),
+                      size: mix(
+                        15,
+                        look.playSize *
+                            (look.playStyle == PlayStyle.bare ? .6 : .43),
+                      ),
                     ),
                   ),
                 );
               case PlayerPart.next:
-                return Center(child: SkipIcon(size: mix(19, 27.88)));
+                return Center(
+                  child: SkipIcon(size: mix(19, Skin.i.player.skipSize)),
+                );
               case PlayerPart.label:
                 Widget line(String value, TextStyle style, Alignment anchor) =>
                     Align(

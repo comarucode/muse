@@ -21,9 +21,9 @@ class LikeButton extends StatelessWidget {
       style: IconButton.styleFrom(overlayColor: Colors.transparent),
       onPressed: () {
         if (on) {
-          HapticFeedback.selectionClick();
+          Haptics.selectionClick();
         } else {
-          HapticFeedback.lightImpact();
+          Haptics.lightImpact();
         }
         player.like(track);
       },

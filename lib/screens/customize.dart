@@ -16,6 +16,9 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'actions.dart' show confirm;
 import 'color_picker.dart';
+import 'now_playing.dart' show NowPlaying, nowPlayingRoute;
+
+part 'customize_player.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.of(context).push(CupertinoPageRoute<void>(builder: (_) => page));
@@ -78,9 +81,15 @@ class CustomizeScreen extends StatelessWidget {
         () => _open(context, const _PlanetPage()),
       ),
       _Entry(
+        _menu('playCircle', 'circlePlay'),
+        'Плеер',
+        'Фон, обложка, кольцо, прогресс, кнопки, жесты, мини-плеер',
+        () => _open(context, const _PlayerPage()),
+      ),
+      _Entry(
         _menu('sliders', 'slidersVertical'),
-        'Плеер и навигация',
-        'Какие кнопки видны, подписи вкладок',
+        'Навигация',
+        'Подписи вкладок',
         () => _open(context, const _LayoutPage()),
       ),
       _Entry(
@@ -221,7 +230,7 @@ class _Entry extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          HapticFeedback.selectionClick();
+          Haptics.selectionClick();
           onTap();
         },
         child: Padding(
@@ -334,7 +343,7 @@ class _Toggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: () {
-      HapticFeedback.selectionClick();
+      Haptics.selectionClick();
       onChanged(!value);
     },
     child: Padding(
@@ -493,7 +502,7 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => Pressable(
     depth: .06,
     onTap: () {
-      HapticFeedback.selectionClick();
+      Haptics.selectionClick();
       onTap();
     },
     child: AnimatedContainer(
@@ -535,7 +544,7 @@ class _FontTile extends StatelessWidget {
     );
     return InkWell(
       onTap: () {
-        HapticFeedback.selectionClick();
+        Haptics.selectionClick();
         onTap();
       },
       child: Padding(
@@ -598,7 +607,7 @@ class _SetTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: () {
-      HapticFeedback.selectionClick();
+      Haptics.selectionClick();
       onTap();
     },
     child: Padding(
@@ -759,7 +768,7 @@ class _Presets extends StatelessWidget {
         final p = presets[i];
         return Pressable(
           onTap: () {
-            HapticFeedback.mediumImpact();
+            Haptics.mediumImpact();
             Skin.i.applyPreset(p);
           },
           child: Column(
@@ -1682,7 +1691,7 @@ class _GlyphPickerState extends State<_GlyphPicker> {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            Haptics.selectionClick();
                             Navigator.pop(context, g.key);
                           },
                           child: Ink(
@@ -1943,7 +1952,7 @@ class _ModelTile extends StatelessWidget {
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        HapticFeedback.selectionClick();
+        Haptics.selectionClick();
         onTap();
       },
       child: AnimatedContainer(
@@ -2074,50 +2083,15 @@ class _PlanetPage extends StatelessWidget {
 class _LayoutPage extends StatelessWidget {
   const _LayoutPage();
 
-  static const _buttons = [
-    ('shuffle', 'Перемешать'),
-    ('repeat', 'Повтор'),
-    ('lyrics', 'Текст песни'),
-    ('shp', 'Режим ЩП'),
-    ('silk', 'Сияние'),
-    ('sleep', 'Таймер сна'),
-    ('more', 'Ещё'),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final s = Skin.i;
     return _Page(
-      title: 'Плеер и навигация',
+      title: 'Навигация',
       children: [
-        const _Label('Кнопки плеера'),
+        const _Label('Вкладки'),
         _Card(
           children: [
-            for (final (id, name) in _buttons)
-              _Toggle(
-                name,
-                !s.hiddenButtons.contains(id),
-                (v) => s.change((s) {
-                  if (v) {
-                    s.hiddenButtons.remove(id);
-                  } else {
-                    s.hiddenButtons.add(id);
-                  }
-                }),
-                hint: id == 'more'
-                    ? 'Меню трека останется по долгому нажатию'
-                    : null,
-              ),
-          ],
-        ),
-        const _Label('Мини-плеер и вкладки'),
-        _Card(
-          children: [
-            _Toggle(
-              'Полоска прогресса в мини-плеере',
-              s.miniProgress,
-              (v) => s.change((s) => s.miniProgress = v),
-            ),
             _Toggle(
               'Подписи под вкладками',
               s.tabLabels,
@@ -2206,7 +2180,7 @@ class _SharePage extends StatelessWidget {
               ),
               onTap: () async {
                 await Clipboard.setData(ClipboardData(text: s.export()));
-                HapticFeedback.mediumImpact();
+                Haptics.mediumImpact();
                 say('Код темы скопирован');
               },
             ),
@@ -2217,7 +2191,7 @@ class _SharePage extends StatelessWidget {
               onTap: () async {
                 final data = await Clipboard.getData(Clipboard.kTextPlain);
                 final ok = data?.text != null && s.import(data!.text!);
-                HapticFeedback.mediumImpact();
+                Haptics.mediumImpact();
                 say(ok ? 'Тема применена' : 'В буфере нет темы Muse');
               },
             ),
@@ -2290,7 +2264,7 @@ class _AppIconPageState extends State<_AppIconPage> {
 
   Future<void> _pick(String name) async {
     if (name == current) return;
-    HapticFeedback.mediumImpact();
+    Haptics.mediumImpact();
     try {
       final got = await _channel.invokeMethod<String>('appIcon', name);
       if (mounted) setState(() => current = got ?? name);

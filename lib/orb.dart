@@ -105,7 +105,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
   void _up(PointerUpEvent e, double flick) {
     _let();
     if (!_moved && e.timeStamp - _since < const Duration(milliseconds: 350)) {
-      HapticFeedback.lightImpact();
+      Haptics.lightImpact();
       _time.tap(_point(e.localPosition));
     } else {
       _time.velocity = -flick / 110;
@@ -135,7 +135,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
             GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
               TapGestureRecognizer.new,
               (r) => r.onTapUp = (d) {
-                HapticFeedback.lightImpact();
+                Haptics.lightImpact();
                 _time.tap(_point(d.localPosition));
               },
             ),
@@ -248,7 +248,7 @@ class _Time {
     _tick += by.abs();
     if (_tick > 0.45) {
       _tick = 0;
-      HapticFeedback.selectionClick();
+      Haptics.selectionClick();
     }
   }
 
