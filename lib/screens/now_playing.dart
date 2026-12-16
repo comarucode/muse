@@ -1,0 +1,880 @@
+import 'download_ui.dart';
+import 'library.dart';
+import '../heart.dart' show HeartPainter;
+import '../player_morph.dart';
+
+import 'package:clock/clock.dart' as timing;
+
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import '../lyrics.dart';
+import '../translation.dart';
+
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
+
+import '../cover.dart';
+import '../data.dart';
+
+import '../motion.dart';
+import '../player.dart';
+
+import '../theme.dart';
+import 'actions.dart';
+import 'lyrics_sheet.dart';
+import '../widgets.dart';
+
+part 'shp.dart';
+part 'ambient.dart';
+part 'player_modes.dart';
+
+Route<void> nowPlayingRoute() => _PlayerRoute();
+
+class _PlayerRoute extends PageRouteBuilder<void> {
+  _PlayerRoute()
+    : super(
+        transitionDuration: const Duration(milliseconds: 490),
+        reverseTransitionDuration: const Duration(milliseconds: 410),
+        allowSnapshotting: false,
+        pageBuilder: (_, _, _) => const NowPlaying(),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: animation.drive(
+            CurveTween(
+              curve: const Interval(.04, .94, curve: Curves.easeInOut),
+            ),
+          ),
+          child: child,
+        ),
+      );
+
+  bool dragging = false;
+  double pull = 0;
+  void drag(double dy, double height) {
+    final a = controller!;
+    if (!dragging) {
+      if (dy <= 0 ||
+          !isCurrent ||
+          !a.isCompleted ||
+          navigator!.userGestureInProgress) {
+        return;
+      }
+      pull = 0;
+      dragging = true;
+      navigator!.didStartUserGesture();
+    }
+    // Undo the easing during a pull so the cover follows the finger.
+    pull = (pull + dy / (height * .56)).clamp(0.0, 1.0);
+    var lo = 0.0, hi = 1.0;
+    for (var i = 0; i < 12; i++) {
+      final mid = (lo + hi) / 2;
+      if (artworkCurve.transform(mid) < 1 - pull) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    a.value = ((lo + hi) / 2).clamp(.001, .9999);
+  }
+
+  void finish(double velocity, {bool cancel = false}) {
+    if (!dragging) return;
+    dragging = false;
+    final nav = navigator!;
+    final a = controller!;
+    final dismiss =
+        !cancel &&
+        isCurrent &&
+        (velocity > 850 || (velocity > -500 && pull > .32));
+    if (dismiss) {
+      HapticFeedback.selectionClick();
+      nav.pop();
+    } else if (isCurrent) {
+      a.animateTo(
+        1,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (!a.isAnimating) {
+      nav.didStopUserGesture();
+      return;
+    }
+    void done(AnimationStatus status) {
+      if (!status.isAnimating) {
+        a.removeStatusListener(done);
+        if (nav.mounted) nav.didStopUserGesture();
+      }
+    }
+
+    a.addStatusListener(done);
+  }
+}
+
+class NowPlaying extends StatefulWidget {
+  const NowPlaying({
+    super.key,
+    this.lookup = LyricsSource.find,
+    this.translate = LyricTranslation.translate,
+  });
+  final Future<Lyrics?> Function(Track) lookup;
+  final TranslateLines translate;
+
+  @override
+  State<NowPlaying> createState() => _NowPlayingState();
+}
+
+class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
+  bool _lyrics = false;
+  late final _burst = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  );
+  final _tilt = ValueNotifier(Offset.zero);
+  late final _rel = AnimationController.unbounded(vsync: this, value: 0);
+  late final _drift = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 28),
+  );
+
+  @override
+  void dispose() {
+    _burst.dispose();
+    _drift.dispose();
+    _tilt.dispose();
+    _rel.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = PlayerScope.of(context);
+    final t = player.current;
+    final height = MediaQuery.sizeOf(context).height;
+    if (player.playing && !_drift.isAnimating) {
+      _drift.repeat();
+    } else if (!player.playing && _drift.isAnimating) {
+      _drift.stop();
+    }
+
+    Widget swap(
+      Widget child,
+      Object key, {
+      double shift = 0.22,
+      bool expand = false,
+      bool pop = false,
+    }) => AnimatedSwitcher(
+      layoutBuilder: (current, previous) => Stack(
+        fit: expand ? StackFit.expand : StackFit.loose,
+        alignment: Alignment.center,
+        children: [...previous, ?current],
+      ),
+      duration: Duration(milliseconds: pop ? 600 : 420),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (c, a) {
+        final entering = c.key == ValueKey(key);
+        final from = Offset((entering ? 1 : -1) * player.direction * shift, 0);
+        Widget moved = SlideTransition(
+          position: Tween(begin: from, end: Offset.zero).animate(a),
+          child: c,
+        );
+        if (pop) {
+          // The artwork also grows into place, like it is being handed over.
+          moved = ScaleTransition(
+            scale: Tween(begin: 0.86, end: 1.0).animate(a),
+            child: moved,
+          );
+        }
+        if (pop) return FadeTransition(opacity: a, child: moved);
+        // Keep outgoing letters from sitting on top of the incoming title.
+        return FadeTransition(
+          opacity: a.drive(CurveTween(curve: const Interval(.46, 1))),
+          child: moved,
+        );
+      },
+      child: KeyedSubtree(key: ValueKey(key), child: child),
+    );
+
+    final route = ModalRoute.of(context);
+    final motion = route is _PlayerRoute ? route : null;
+    return GestureDetector(
+      onVerticalDragUpdate: (d) => motion?.drag(d.delta.dy, height),
+      onVerticalDragCancel: () => motion?.finish(0, cancel: true),
+      onVerticalDragEnd: (d) => motion?.finish(d.primaryVelocity ?? 0),
+      child: Scaffold(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 26),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        _Bare(
+                          CupertinoIcons.chevron_down,
+                          'Свернуть плеер',
+                          () => Navigator.pop(context),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 340),
+                              child: Text(
+                                _lyrics ? 'ТЕКСТ ПЕСНИ' : 'СЕЙЧАС ИГРАЕТ',
+                                key: ValueKey(_lyrics),
+                                style: type(
+                                  11,
+                                  weight: 600,
+                                  color: dim,
+                                  spacing: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        _Bare(
+                          CupertinoIcons.list_bullet,
+                          'Очередь',
+                          () => showQueue(context),
+                        ),
+                      ],
+                    ),
+                    Expanded(
+                      child: _LyricsStage(
+                        open: _lyrics,
+                        words: LyricsPane(
+                          lookup: widget.lookup,
+                          translate: widget.translate,
+                        ),
+                        cover: LayoutBuilder(
+                          builder: (context, box) {
+                            final side = min(box.maxWidth, box.maxHeight);
+                            final card = side * 0.8;
+                            return Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // A ring of dots with a wave running round it.
+                                IgnorePointer(
+                                  child: AnimatedBuilder(
+                                    animation: _drift,
+                                    builder: (_, _) => CustomPaint(
+                                      size: Size.square(side),
+                                      painter: _DotRing(
+                                        _drift.value,
+                                        player.playing,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragStart: (_) {
+                                    _rel.stop();
+                                    _rel.value = 1;
+                                  },
+                                  onHorizontalDragUpdate: (d) {
+                                    _tilt.value = Offset(
+                                      (_tilt.value.dx + d.delta.dx / card * 1.6)
+                                          .clamp(-1.0, 1.0),
+                                      (_tilt.value.dy + d.delta.dy / card * 1.6)
+                                          .clamp(-1.0, 1.0),
+                                    );
+                                  },
+                                  onHorizontalDragEnd: (d) {
+                                    final v = d.velocity.pixelsPerSecond;
+                                    if (v.dx.abs() > 700 &&
+                                        v.dx.abs() > v.dy.abs() * 1.2) {
+                                      HapticFeedback.selectionClick();
+                                      player.skip(v.dx < 0 ? 1 : -1);
+                                    }
+                                    _rel.animateWith(
+                                      SpringSimulation(spring, 1, 0, 0),
+                                    );
+                                  },
+                                  onDoubleTap: () {
+                                    HapticFeedback.mediumImpact();
+                                    if (!player.isLiked(t)) {
+                                      player.like(t);
+                                    }
+                                    _burst.forward(from: 0);
+                                  },
+                                  child: AnimatedBuilder(
+                                    animation: Listenable.merge([
+                                      _tilt,
+                                      _rel,
+                                      _drift,
+                                    ]),
+                                    builder: (_, child) {
+                                      final k = _rel.value;
+                                      final sway = player.playing
+                                          ? sin(_drift.value * 2 * pi * 6)
+                                          : 0.0;
+                                      final ry =
+                                          _tilt.value.dx * k * 0.5 +
+                                          sway * 0.07;
+                                      final rx =
+                                          -_tilt.value.dy * k * 0.5 +
+                                          cos(_drift.value * 2 * pi * 4) *
+                                              (player.playing ? 0.04 : 0);
+                                      return Transform(
+                                        alignment: Alignment.center,
+                                        transform: Matrix4.identity()
+                                          ..setEntry(3, 2, 0.0011)
+                                          ..rotateX(rx)
+                                          ..rotateY(ry),
+                                        child: child,
+                                      );
+                                    },
+                                    child: SizedBox.square(
+                                      dimension: card,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          AnimatedScale(
+                                            scale: player.playing ? 1 : 0.9,
+                                            duration: const Duration(
+                                              milliseconds: 650,
+                                            ),
+                                            curve: Curves.easeOutBack,
+                                            child: PlayerMorph(
+                                              PlayerPart.artwork,
+                                              child: swap(
+                                                Cover.track(t, radius: 22),
+                                                'cover${t.id}',
+                                                expand: true,
+                                                pop: true,
+                                                shift: 0.4,
+                                              ),
+                                            ),
+                                          ),
+                                          IgnorePointer(
+                                            child: Center(
+                                              child: SizedBox.square(
+                                                dimension: card * .36,
+                                                child: CustomPaint(
+                                                  painter: HeartPainter(
+                                                    _burst,
+                                                    true,
+                                                    burst: true,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: PlayerMorph(
+                            PlayerPart.label,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                swap(
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => openTrackAlbum(context, t),
+                                      child: Marquee(
+                                        t.title,
+                                        style: type(
+                                          28,
+                                          weight: 700,
+                                          spacing: -.8,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  'title${t.id}',
+                                  shift: 0.1,
+                                ),
+                                const SizedBox(height: 3),
+                                swap(
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => chooseArtist(context, t),
+                                      child: Text(
+                                        player.failed
+                                            ? player.failure
+                                            : t.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: type(16, color: dim),
+                                      ),
+                                    ),
+                                  ),
+                                  'artist${t.id}${player.failed}',
+                                  shift: 0.1,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        DownloadButton([t]),
+                        LikeButton(t, size: 28),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Tick(
+                      builder: (context, p) => Column(
+                        children: [
+                          _Scrubber(
+                            progress: p.progress,
+                            busy: p.waiting,
+                            onSeek: p.canSeek ? p.seek : null,
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                clock(p.position),
+                                style: type(12, color: dim, tabular: true),
+                              ),
+                              Text(
+                                p.canSeek
+                                    ? '-${clock(p.duration - p.position)}'
+                                    : '–:––',
+                                style: type(12, color: dim, tabular: true),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _ControlStrip(
+                      children: [
+                        _Mode(
+                          CupertinoIcons.shuffle,
+                          'Перемешать',
+                          player.shuffle,
+                          player.toggleShuffle,
+                        ),
+                        SkipButton(
+                          previous: true,
+                          size: 28,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            player.previous();
+                          },
+                        ),
+                        PlayerMorph(
+                          PlayerPart.play,
+                          child: GlassButton(
+                            playPause: player.playing,
+                            waiting: player.waiting,
+                            label: player.playing ? 'Пауза' : 'Слушать',
+                            size: 62,
+                            solid: true,
+                            onTap: () {
+                              HapticFeedback.mediumImpact();
+                              player.toggle();
+                            },
+                          ),
+                        ),
+                        PlayerMorph(
+                          PlayerPart.next,
+                          child: SkipButton(
+                            size: 28,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              player.skip(1);
+                            },
+                          ),
+                        ),
+                        _Mode(
+                          CupertinoIcons.repeat,
+                          'Повтор',
+                          player.repeat,
+                          player.toggleRepeat,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _ControlStrip(
+                      children: [
+                        _Mode(
+                          _lyrics
+                              ? CupertinoIcons.quote_bubble_fill
+                              : CupertinoIcons.quote_bubble,
+                          _lyrics ? 'Вернуть обложку' : 'Текст песни',
+                          _lyrics,
+                          () => setState(() => _lyrics = !_lyrics),
+                        ),
+                        _Mode(
+                          CupertinoIcons.photo_on_rectangle,
+                          'Режим ЩП',
+                          false,
+                          () => Navigator.of(context).push(shpRoute()),
+                        ),
+                        Semantics(
+                          button: true,
+                          label: 'Сияние',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(context, ambientRoute());
+                            },
+                            child: const SizedBox.square(
+                              dimension: 48,
+                              child: Center(
+                                child: CustomPaint(
+                                  size: Size.square(24),
+                                  painter: SilkIcon(),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        _Mode(
+                          CupertinoIcons.moon,
+                          'Таймер сна',
+                          player.sleeping,
+                          () => showSleepTimer(context),
+                        ),
+                        _Mode(
+                          CupertinoIcons.ellipsis,
+                          'Ещё',
+                          false,
+                          () => showTrackActions(context, t),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A bare white icon button, no circle behind it.
+class _Bare extends StatelessWidget {
+  const _Bare(this.icon, this.label, this.onTap);
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  static const double size = 24;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    child: Pressable(
+      depth: 0.16,
+      onTap: onTap,
+      child: SizedBox.square(
+        dimension: 52,
+        child: Center(
+          child: Icon(icon, size: size, color: white),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Thin progress line. The knob appears under the finger and the line
+/// grows a little, like a string being held.
+class _Scrubber extends StatefulWidget {
+  const _Scrubber({
+    required this.progress,
+    required this.onSeek,
+    this.busy = false,
+  });
+  final double progress;
+  final bool busy;
+  final ValueChanged<double>? onSeek;
+
+  @override
+  State<_Scrubber> createState() => _ScrubberState();
+}
+
+class _ScrubberState extends State<_Scrubber>
+    with SingleTickerProviderStateMixin {
+  late final _hold = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  double? _drag;
+
+  @override
+  void dispose() {
+    _hold.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (widget.onSeek == null)
+        return const SizedBox(
+          height: 30,
+          child: Center(
+            child: Divider(height: 2, thickness: 2, color: hairline),
+          ),
+        );
+      double at(Offset p) => (p.dx / box.maxWidth).clamp(0.0, 1.0);
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) => widget.onSeek?.call(at(d.localPosition)),
+        onHorizontalDragStart: (d) {
+          HapticFeedback.selectionClick();
+          _hold.forward();
+          setState(() => _drag = at(d.localPosition));
+        },
+        onHorizontalDragUpdate: (d) =>
+            setState(() => _drag = at(d.localPosition)),
+        onHorizontalDragEnd: (_) {
+          widget.onSeek?.call(_drag ?? widget.progress);
+          _hold.reverse();
+          setState(() => _drag = null);
+        },
+        child: SizedBox(
+          height: 30,
+          width: double.infinity,
+          child: AnimatedBuilder(
+            animation: _hold,
+            builder: (_, _) => CustomPaint(
+              painter: _ScrubPainter(
+                (_drag ?? widget.progress).clamp(0.0, 1.0),
+                Curves.easeOutBack.transform(_hold.value),
+                widget.busy,
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _ScrubPainter extends CustomPainter {
+  _ScrubPainter(this.value, this.hold, this.busy);
+  final double value, hold;
+  final bool busy;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final w = 2.0 + 2.0 * hold;
+    final line = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = w;
+    canvas.drawLine(
+      Offset(0, y),
+      Offset(size.width, y),
+      line..color = const Color(0x40FFFFFF),
+    );
+    final x = size.width * value;
+    canvas.drawLine(Offset(0, y), Offset(x, y), line..color = white);
+    canvas.drawCircle(
+      Offset(x, y),
+      (busy ? 4.0 : 0.0) + 7.0 * hold,
+      Paint()..color = white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ScrubPainter old) =>
+      old.value != value || old.hold != hold || old.busy != busy;
+}
+
+/// Dots on a circle behind the artwork: pure white, size carries the wave.
+class _DotRing extends CustomPainter {
+  _DotRing(this.t, this.playing);
+  final double t;
+  final bool playing;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 4;
+    const n = 120;
+    final paint = Paint()..color = white;
+    for (var i = 0; i < n; i++) {
+      final a = i / n * 2 * pi + t * 2 * pi;
+      final wave = playing ? sin(a * 3 - t * 2 * pi * 14) : 0.0;
+      final radius = 0.9 + 0.8 * (wave * 0.5 + 0.5) + (playing ? 0 : -0.2);
+      canvas.drawCircle(c + Offset(cos(a), sin(a)) * r, radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotRing old) => old.t != t || old.playing != playing;
+}
+
+/// The queue, in a glass sheet that slides over the player.
+void showQueue(BuildContext context) {
+  showMuseSheet(context, (_) => const _QueueSheet(), scroll: false);
+}
+
+class _QueueSheet extends StatelessWidget {
+  const _QueueSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final player = PlayerScope.of(context);
+    final h = MediaQuery.sizeOf(context).height;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: h * .68),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          panelHeading(context, 'Очередь', hint: null),
+          _QueueRow(player.current),
+          const Divider(indent: 22, endIndent: 22, height: 26, color: hairline),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                player.upcoming.length <= 1
+                    ? 'Очередь пуста'
+                    : 'ДАЛЕЕ    ${player.upcoming.length - 1}',
+                style: type(12, weight: 650, spacing: 1.3, color: dim),
+              ),
+            ),
+          ),
+          Flexible(
+            // Hold a row to move it; swipe it away to drop it. The list
+            // starts at the current song.
+            child: ReorderableListView(
+              shrinkWrap: true,
+              buildDefaultDragHandles: false,
+              padding: const EdgeInsets.only(bottom: 14),
+              proxyDecorator: (child, _, _) => Material(
+                color: ink,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0x33FFFFFF)),
+                ),
+                child: child,
+              ),
+              onReorderItem: (from, to) =>
+                  player.moveUpcoming(from + 1, to + 1),
+              children: [
+                for (final (i, t) in player.upcoming.skip(1).indexed)
+                  ReorderableDelayedDragStartListener(
+                    key: ValueKey(t.id),
+                    index: i,
+                    enabled: true,
+                    child: Dismissible(
+                      key: ValueKey('swipe${t.id}'),
+                      direction: t.id == player.current.id
+                          ? DismissDirection.none
+                          : DismissDirection.endToStart,
+                      onDismissed: (_) => player.removeFromQueue(t),
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 24),
+                        child: Text(
+                          'Убрать',
+                          style: type(14, weight: 600, color: dim),
+                        ),
+                      ),
+                      child: _QueueRow(t),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QueueRow extends StatelessWidget {
+  const _QueueRow(this.track);
+  final Track track;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = PlayerScope.of(context);
+    final active = track.id == player.current.id;
+    return Pressable(
+      depth: 0.02,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        if (!active) player.play(track);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
+        child: Row(
+          children: [
+            Cover.track(
+              track,
+              size: active ? 60 : 42,
+              radius: active ? 14 : 10,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type(15, weight: active ? 700 : 500),
+                  ),
+                  Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type(12.5, color: dim),
+                  ),
+                ],
+              ),
+            ),
+            if (active)
+              EqBars(playing: player.playing)
+            else
+              const Icon(
+                CupertinoIcons.line_horizontal_3,
+                color: faint,
+                size: 19,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Distribute each row evenly across the available width.
+class _ControlStrip extends StatelessWidget {
+  _ControlStrip({required this.children}) : assert(children.isNotEmpty);
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final child in children) Expanded(child: Center(child: child)),
+    ],
+  );
+}

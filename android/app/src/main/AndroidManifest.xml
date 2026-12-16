@@ -1,0 +1,129 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <application
+        android:label="Muse"
+        android:allowBackup="false"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    <activity android:name="dev.muse.muse.Deck$Tap" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:taskAffinity="dev.muse.muse.controls" android:exported="false"/>
+<provider android:name="dev.muse.muse.Deck$Boot" android:authorities="dev.muse.muse.deck" android:exported="false"/>
+<receiver android:name="dev.muse.muse.Deck$W0" android:label="Muse · Орбита" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck0"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W1" android:label="Muse · Дуэт" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck1"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W2" android:label="Muse · Обложка" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck2"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W3" android:label="Muse · Винил" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck3"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W4" android:label="Muse · Любимое" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck4"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W5" android:label="Muse · Строка" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck5"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W6" android:label="Muse · Приёмник" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck6"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W7" android:label="Muse · Кассета" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck7"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W8" android:label="Muse · Свет" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck8"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W9" android:label="Muse · Пульс" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck9"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W10" android:label="Muse · Студия" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck10"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W11" android:label="Muse · Далее" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck11"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W12" android:label="Muse · Билет" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck12"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W13" android:label="Muse · Панорама" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck13"/>
+ </receiver>
+<receiver android:name="dev.muse.muse.Deck$W14" android:label="Muse · Космос" android:exported="false">
+ <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+ <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck14"/>
+ </receiver>
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>

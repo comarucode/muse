@@ -1,0 +1,7 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+ <ImageView android:id="@+id/record" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/rest3" android:contentDescription="Открыть Muse"/>
+ <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+ <TextView android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="0.15000" />
+ <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:layout_weight="0.55">
+ <TextView android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="0.22500" /><TextView android:id="@+id/tapp" android:contentDescription="Пуск или пауза" android:clickable="true" android:background="?android:attr/selectableItemBackgroundBorderless" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.550000"/><TextView android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="0.22500" />
+ </LinearLayout><TextView android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="0.30000" /></LinearLayout></FrameLayout>

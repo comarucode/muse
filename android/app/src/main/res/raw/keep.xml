@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resource shrinking drops the notification button icons the audio service
+     looks up by name; without them it cannot post its notification. -->
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/audio_service_*,@drawable/ic_heart,@drawable/ic_heart_on,@drawable/ic_stat_muse,@mipmap/ic_launcher" />
