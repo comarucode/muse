@@ -79,31 +79,15 @@ class PlayerMorph extends StatelessWidget {
                   },
                 );
               case PlayerPart.play:
+                // Mini and full buttons share one look, so the flight only
+                // grows it: no swap of style halfway.
                 final look = Skin.i.player;
-                // The mini button is always filled; the big one may not be.
-                final filled = look.playStyle == PlayStyle.solid;
-                final end = switch (look.playStyle) {
-                  PlayStyle.solid => onAccent,
-                  PlayStyle.outline => accent,
-                  _ => white,
-                };
-                return DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: filled ? accent : accent.withValues(alpha: 1 - v),
-                    shape: Skin.i.buttonBorder(mix(34, look.playSize)),
-                  ),
-                  child: Center(
-                    child: PlayPauseIcon(
-                      waiting: player.waiting,
-                      playing: player.playing,
-                      color: Color.lerp(onAccent, end, v),
-                      solid: true,
-                      size: mix(
-                        15,
-                        look.playSize *
-                            (look.playStyle == PlayStyle.bare ? .6 : .43),
-                      ),
-                    ),
+                return Center(
+                  child: PlayFace(
+                    style: look.playStyle,
+                    size: mix(34, look.playSize),
+                    playing: player.playing,
+                    waiting: player.waiting,
                   ),
                 );
               case PlayerPart.next:
@@ -111,20 +95,26 @@ class PlayerMorph extends StatelessWidget {
                   child: SkipIcon(size: mix(19, Skin.i.player.skipSize)),
                 );
               case PlayerPart.label:
-                Widget line(String value, TextStyle style, Alignment anchor) =>
-                    Align(
-                      alignment: anchor,
-                      child: Text(
-                        value,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.copyWith(
-                          inherit: false,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                    );
+                final look = Skin.i.player;
+                final center = look.align == TitleAlign.center;
+                // The mini player keeps the title on the left; the full one
+                // may centre it, so the lines slide across while they grow.
+                final x = center ? v : 0.0;
+                Widget line(String value, TextStyle style, double y) => Align(
+                  alignment: Alignment(-1 + x, y),
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: center ? TextAlign.center : TextAlign.start,
+                    style: style.copyWith(
+                      inherit: false,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                );
+                final artist = look.miniArtist ? 1.0 : v;
                 return ClipRect(
                   child: Stack(
                     fit: StackFit.expand,
@@ -132,16 +122,22 @@ class PlayerMorph extends StatelessWidget {
                       line(
                         track.title,
                         type(
-                          mix(15, 28),
-                          weight: mix(600, 700).round(),
-                          spacing: mix(0, -.8),
+                          mix(15, look.titleSize),
+                          weight: mix(600, look.titleWeight.toDouble()).round(),
+                          spacing: mix(0, -.8 * look.titleSize / 28),
                         ),
-                        Alignment.topLeft,
+                        // Alone in the mini player the title sits mid-height.
+                        look.miniArtist ? -1 : -v,
                       ),
-                      line(
-                        player.failed && v > .5 ? player.failure : track.artist,
-                        type(mix(12.5, 16), color: dim),
-                        Alignment.bottomLeft,
+                      Opacity(
+                        opacity: artist,
+                        child: line(
+                          player.failed && v > .5
+                              ? player.failure
+                              : track.artist,
+                          type(mix(12.5, look.artistSize), color: dim),
+                          1,
+                        ),
                       ),
                     ],
                   ),
@@ -152,5 +148,69 @@ class PlayerMorph extends StatelessWidget {
       },
       child: child,
     );
+  }
+}
+
+/// The play button without its gesture, in the style the user chose. The mini
+/// player, the full player and the flight between them all draw this.
+class PlayFace extends StatelessWidget {
+  const PlayFace({
+    super.key,
+    required this.style,
+    required this.size,
+    required this.playing,
+    required this.waiting,
+  });
+  final PlayStyle style;
+  final double size;
+  final bool playing, waiting;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = Skin.i.buttonBorder;
+    final icon = PlayPauseIcon(
+      playing: playing,
+      waiting: waiting,
+      size: size * (style == PlayStyle.bare ? .6 : .43),
+      color: switch (style) {
+        PlayStyle.solid => onAccent,
+        PlayStyle.outline => accent,
+        _ => white,
+      },
+      solid: style != PlayStyle.glass && style != PlayStyle.bare,
+    );
+    final face = SizedBox.square(
+      dimension: size,
+      child: Center(child: icon),
+    );
+    return switch (style) {
+      PlayStyle.solid => DecoratedBox(
+        decoration: ShapeDecoration(color: accent, shape: border(size)),
+        child: face,
+      ),
+      PlayStyle.outline => DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: border(
+            size,
+            side: BorderSide(color: accent, width: (size / 31).clamp(1.4, 3.0)),
+          ),
+        ),
+        child: face,
+      ),
+      PlayStyle.glass => ClipPath(
+        clipper: ShapeBorderClipper(shape: border(size)),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: shade(.12),
+              shape: border(size, side: BorderSide(color: shade(.3))),
+            ),
+            child: face,
+          ),
+        ),
+      ),
+      PlayStyle.bare => face,
+    };
   }
 }

@@ -1069,66 +1069,21 @@ class _PlayButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    if (style == PlayStyle.solid) {
-      return GlassButton(
-        playPause: playing,
-        waiting: waiting,
-        label: playing ? 'Пауза' : 'Слушать',
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: playing ? 'Пауза' : 'Слушать',
+    child: Pressable(
+      // A filled button sinks under the finger, the others swell.
+      depth: style == PlayStyle.solid ? .1 : -.12,
+      onTap: onTap,
+      child: PlayFace(
+        style: style,
         size: size,
-        solid: true,
-        onTap: onTap,
-      );
-    }
-    final icon = PlayPauseIcon(
-      playing: playing,
-      waiting: waiting,
-      size: size * (style == PlayStyle.bare ? .6 : .43),
-      color: style == PlayStyle.outline ? accent : white,
-      solid: style == PlayStyle.outline,
-    );
-    Widget face = SizedBox.square(
-      dimension: size,
-      child: Center(child: icon),
-    );
-    switch (style) {
-      case PlayStyle.outline:
-        face = DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: Skin.i.buttonBorder(
-              size,
-              side: BorderSide(color: accent, width: 2),
-            ),
-          ),
-          child: face,
-        );
-      case PlayStyle.glass:
-        face = ClipPath(
-          clipper: ShapeBorderClipper(shape: Skin.i.buttonBorder(size)),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: shade(.12),
-                shape: Skin.i.buttonBorder(
-                  size,
-                  side: BorderSide(color: shade(.3)),
-                ),
-              ),
-              child: face,
-            ),
-          ),
-        );
-      case PlayStyle.solid:
-      case PlayStyle.bare:
-        break;
-    }
-    return Semantics(
-      button: true,
-      label: playing ? 'Пауза' : 'Слушать',
-      child: Pressable(depth: .12, onTap: onTap, child: face),
-    );
-  }
+        playing: playing,
+        waiting: waiting,
+      ),
+    ),
+  );
 }
 
 /// What lies behind the player: the cover blurred, a glow of the accent,
