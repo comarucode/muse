@@ -38,15 +38,26 @@ class Playlists extends ChangeNotifier {
     notifyListeners();
   }
 
-  void create(String name, [Track? first]) {
+  /// Returns the new playlist's id, or null when the name is blank.
+  int? create(String name, [Track? first]) {
     final clean = name.trim();
-    if (clean.isEmpty) return;
-    all.insert(0, (
-      id: DateTime.now().microsecondsSinceEpoch,
-      name: clean,
-      tracks: [?first],
-    ));
+    if (clean.isEmpty) return null;
+    final id = DateTime.now().microsecondsSinceEpoch;
+    all.insert(0, (id: id, name: clean, tracks: [?first]));
     _changed();
+    return id;
+  }
+
+  /// Puts every track at the end of the playlist, skipping ones it has.
+  void addAll(int playlist, Iterable<Track> tracks) {
+    for (final p in all) {
+      if (p.id != playlist) continue;
+      for (final t in tracks) {
+        if (!p.tracks.any((e) => e.id == t.id)) p.tracks.add(t);
+      }
+      _changed();
+      return;
+    }
   }
 
   bool contains(int playlist, Track t) =>

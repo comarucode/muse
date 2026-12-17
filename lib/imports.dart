@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,62 @@ import 'package:flutter/services.dart';
 import 'cover.dart' show CoverStyle;
 import 'data.dart';
 import 'downloads.dart';
+
+/// One picked file, waiting in the staging folder until the user looks it
+/// over: the title, artist and cover can still change, or it can be left
+/// out altogether.
+class ImportDraft {
+  ImportDraft._(
+    this._raw, {
+    required this.title,
+    required this.artist,
+    required this.seconds,
+    required this.bytes,
+    required this.name,
+    required this.seed,
+    this.cover,
+    this.album,
+    this.genre,
+    this.format,
+  });
+
+  final Map _raw;
+  String title, artist;
+
+  /// A picture on the phone: the one inside the file or one the user chose.
+  String? cover;
+  final int seconds, bytes, seed;
+  final String name;
+  final String? album, genre, format;
+  bool keep = true;
+
+  CoverStyle get style => CoverStyle.values[seed % CoverStyle.values.length];
+  String get audio => _raw['path'] as String;
+}
+
+/// What came back from the picker: the drafts, and what could not be used.
+class ImportBatch {
+  ImportBatch._(this.staging);
+  final Directory staging;
+  final drafts = <ImportDraft>[];
+  int notAudio = 0, big = 0, failed = 0, twins = 0;
+
+  List<ImportDraft> get kept => [
+    for (final d in drafts)
+      if (d.keep) d,
+  ];
+
+  /// What was skipped, in words; null when everything came through.
+  String? get skipped {
+    final parts = [
+      if (twins > 0) 'уже есть: $twins',
+      if (notAudio > 0) 'не аудио: $notAudio',
+      if (big > 0) 'больше 1 ГБ: $big',
+      if (failed > 0) 'не прочитались: $failed',
+    ];
+    return parts.isEmpty ? null : 'Пропущено — ${parts.join(', ')}';
+  }
+}
 
 /// The user's own audio files, brought in from the phone. They live beside
 /// the downloads (same folder layout, same playback path), so they play
@@ -20,11 +78,14 @@ class Imports extends ChangeNotifier {
   static const _channel = MethodChannel('muse/share');
   static const prefix = 'local:';
 
-  /// Formats the phone can usually decode; shown in the empty state.
+  /// Formats the phone can usually decode.
   static const formats = 'MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AMR';
 
   bool busy = false;
   int done = 0, total = 0;
+
+  /// Why the last [pick] gave nothing, if it was not the user backing out.
+  String? lastError;
 
   static bool isLocal(Track t) => t.endpoint?.startsWith(prefix) == true;
 
@@ -34,9 +95,11 @@ class Imports extends ChangeNotifier {
     return list;
   }
 
-  /// Opens the system picker and brings in every chosen file. Returns what
-  /// happened, in words, or null when the user backed out.
-  Future<String?> pick() async {
+  /// Opens the system picker and copies every chosen file into a staging
+  /// folder. Null when the user backed out or nothing could be used (then
+  /// [lastError] says why).
+  Future<ImportBatch?> pick() async {
+    lastError = null;
     if (busy) return null;
     final d = Downloads.instance;
     final staging = Directory('${d.root.path}/.import');
@@ -54,6 +117,7 @@ class Imports extends ChangeNotifier {
       done = 0;
       total = 0;
       notifyListeners();
+      if (await staging.exists()) await staging.delete(recursive: true);
       answer = await _channel.invokeMethod<Object>('importAudio', staging.path);
     } on PlatformException catch (e) {
       debugPrint('import: $e');
@@ -63,64 +127,43 @@ class Imports extends ChangeNotifier {
       notifyListeners();
     }
     if (answer == null) return null;
-    if (answer is! List) return 'Не удалось открыть файлы';
-    final added = <Track>[];
-    var notAudio = 0, big = 0, failed = 0, twins = 0;
+    if (answer is! List) {
+      lastError = 'Не удалось открыть файлы';
+      return null;
+    }
+    final batch = ImportBatch._(staging);
     for (final raw in answer) {
       if (raw is! Map) continue;
       final error = raw['error'];
-      if (error != null) {
-        if (error == 'notAudio') {
-          notAudio++;
-        } else if (error == 'big') {
-          big++;
+      if (error == 'notAudio') {
+        batch.notAudio++;
+      } else if (error == 'big') {
+        batch.big++;
+      } else if (error != null) {
+        batch.failed++;
+      } else {
+        final draft = _draft(raw);
+        final known = [
+          for (final t in tracks) (t.title, t.artist, t.seconds),
+          for (final o in batch.drafts) (o.title, o.artist, o.seconds),
+        ];
+        if (known.contains((draft.title, draft.artist, draft.seconds))) {
+          batch.twins++;
+          await _forget(draft);
         } else {
-          failed++;
+          batch.drafts.add(draft);
         }
-        continue;
-      }
-      try {
-        final t = await _keep(raw, d);
-        if (t == null) {
-          twins++;
-        } else {
-          added.add(t);
-        }
-      } catch (e) {
-        debugPrint('import: $e');
-        failed++;
-        await _drop(raw);
       }
     }
-    if (await staging.exists()) {
-      unawaited(staging.delete(recursive: true).catchError((_) => staging));
+    if (batch.drafts.isEmpty) {
+      lastError = batch.skipped ?? 'Не нашлось аудио';
+      await discard(batch);
+      return null;
     }
-    d.notifyListeners();
-    notifyListeners();
-    final parts = [
-      if (added.isNotEmpty) 'Добавлено: ${added.length}',
-      if (twins > 0) 'уже были: $twins',
-      if (notAudio > 0) 'не аудио: $notAudio',
-      if (big > 0) 'больше 1 ГБ: $big',
-      if (failed > 0) 'не прочитались: $failed',
-    ];
-    return parts.isEmpty ? null : parts.join(', ');
+    return batch;
   }
 
-  Future<void> _drop(Map raw) async {
-    for (final key in ['path', 'art']) {
-      final p = raw[key];
-      if (p is String) {
-        try {
-          await File(p).delete();
-        } catch (_) {}
-      }
-    }
-  }
-
-  /// Moves one picked file into its own folder and registers it. Null when
-  /// the same song is already there.
-  Future<Track?> _keep(Map raw, Downloads d) async {
+  ImportDraft _draft(Map raw) {
     final name = '${raw['name'] ?? 'audio'}';
     final dot = name.lastIndexOf('.');
     final stem = dot > 0 ? name.substring(0, dot) : name;
@@ -137,42 +180,167 @@ class Imports extends ChangeNotifier {
         title = stem.replaceAll('_', ' ').trim();
       }
     }
+    if (title.isEmpty) title = 'Без названия';
     if (artist.isEmpty) artist = 'Неизвестный исполнитель';
-    final seconds = ((raw['ms'] as num? ?? 0) / 1000).round();
-    for (final t in tracks) {
-      if (t.title == title && t.artist == artist && t.seconds == seconds) {
-        await _drop(raw);
-        return null;
+    String? text(String key) {
+      final v = '${raw[key] ?? ''}'.trim();
+      return v.isEmpty ? null : v;
+    }
+
+    return ImportDraft._(
+      raw,
+      title: title,
+      artist: artist,
+      seconds: ((raw['ms'] as num? ?? 0) / 1000).round(),
+      bytes: raw['bytes'] as int? ?? 0,
+      name: name,
+      seed: '${raw['path']}'.hashCode.abs(),
+      cover: raw['art'] as String?,
+      album: text('album'),
+      genre: text('genre'),
+      format: _format('${raw['mime'] ?? ''}', ext),
+    );
+  }
+
+  Future<void> _forget(ImportDraft d) async {
+    for (final p in [d.audio, d.cover]) {
+      if (p == null) continue;
+      try {
+        await File(p).delete();
+      } catch (_) {}
+    }
+  }
+
+  /// Lets the user choose a picture from the phone for [draft]. False when
+  /// nothing was chosen; throws when the picture could not be read.
+  Future<bool> chooseCover(ImportDraft draft, ImportBatch batch) async {
+    final src = await _channel.invokeMethod<String>('wavePhoto');
+    if (src == null) return false;
+    if (src == 'error') throw const FormatException();
+    try {
+      final png = await _square(src, 800);
+      final out = File(
+        '${batch.staging.path}/cover-${DateTime.now().microsecondsSinceEpoch}.png',
+      );
+      await out.parent.create(recursive: true);
+      await out.writeAsBytes(png, flush: true);
+      draft.cover = out.path;
+      return true;
+    } finally {
+      try {
+        await File(src).delete();
+      } catch (_) {}
+    }
+  }
+
+  /// Crops a picture to its centre square, no larger than [side].
+  static Future<Uint8List> _square(String path, int side) async {
+    final bytes = await ui.ImmutableBuffer.fromFilePath(path);
+    final desc = await ui.ImageDescriptor.encoded(bytes);
+    final ratio = math.min(1.0, side / math.min(desc.width, desc.height));
+    final codec = await desc.instantiateCodec(
+      targetWidth: math.max(1, (desc.width * ratio).round()),
+      targetHeight: math.max(1, (desc.height * ratio).round()),
+    );
+    final image = (await codec.getNextFrame()).image;
+    try {
+      final edge = math.min(image.width, image.height).toDouble();
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder).drawImageRect(
+        image,
+        ui.Rect.fromCenter(
+          center: ui.Offset(image.width / 2, image.height / 2),
+          width: edge,
+          height: edge,
+        ),
+        ui.Rect.fromLTWH(0, 0, edge, edge),
+        ui.Paint()..filterQuality = ui.FilterQuality.medium,
+      );
+      final square = await recorder.endRecording().toImage(
+        edge.round(),
+        edge.round(),
+      );
+      try {
+        final data = await square.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null) throw const FormatException();
+        return data.buffer.asUint8List();
+      } finally {
+        square.dispose();
+      }
+    } finally {
+      image.dispose();
+      codec.dispose();
+      desc.dispose();
+      bytes.dispose();
+    }
+  }
+
+  /// Keeps the drafts still marked [ImportDraft.keep] and throws the rest
+  /// away. Returns the new tracks in the order they were shown.
+  Future<List<Track>> commit(ImportBatch batch) async {
+    final d = Downloads.instance;
+    final out = <Track>[];
+    for (final draft in batch.drafts) {
+      if (!draft.keep) {
+        await _forget(draft);
+        continue;
+      }
+      try {
+        out.add(await _store(draft, d));
+      } catch (e) {
+        debugPrint('import: $e');
+        await _forget(draft);
       }
     }
-    final id = -DateTime.now().microsecondsSinceEpoch;
+    await discard(batch);
+    d.notifyListeners();
+    notifyListeners();
+    return out;
+  }
+
+  /// Drops everything still in the staging folder.
+  Future<void> discard(ImportBatch batch) async {
+    try {
+      if (await batch.staging.exists()) {
+        await batch.staging.delete(recursive: true);
+      }
+    } catch (_) {}
+  }
+
+  int _last = 0;
+
+  Future<Track> _store(ImportDraft draft, Downloads d) async {
+    // Negative and falling, so imports never meet catalogue ids and the
+    // newest sorts first; two in the same microsecond still differ.
+    final id = math.min(-DateTime.now().microsecondsSinceEpoch, _last - 1);
+    _last = id;
     final dir = Directory('${d.root.path}/$id');
     await dir.create(recursive: true);
-    await File(raw['path'] as String).rename('${dir.path}/audio.bin');
+    await File(draft.audio).rename('${dir.path}/audio.bin');
     String? art;
-    if (raw['art'] is String) {
-      final moved = await File(raw['art'] as String)
-          .rename('${dir.path}/art.jpg');
+    if (draft.cover case final cover?) {
+      final ext = cover.endsWith('.png') ? 'png' : 'jpg';
+      final moved = await File(cover).rename('${dir.path}/art.$ext');
       art = Uri.file(moved.path).toString();
     }
-    final format = _format('${raw['mime'] ?? ''}', ext);
+    final title = draft.title.trim(), artist = draft.artist.trim();
     final track = Track(
       id,
-      title,
-      artist,
-      '${raw['genre'] ?? 'Мои файлы'}',
-      seconds,
-      CoverStyle.values[id.abs() % CoverStyle.values.length],
+      title.isEmpty ? 'Без названия' : title,
+      artist.isEmpty ? 'Неизвестный исполнитель' : artist,
+      draft.genre ?? 'Мои файлы',
+      draft.seconds,
+      draft.style,
       art: art,
-      endpoint: '$prefix$name',
-      format: format,
+      endpoint: '$prefix${draft.name}',
+      format: draft.format,
       provider: 'Файл',
-      releaseName: raw['album'] as String?,
+      releaseName: draft.album,
     );
-    await _write(dir, track, raw['bytes'] as int? ?? 0);
+    await _write(dir, track, draft.bytes);
     d.locations[id] = d.root;
     d.saved[id] = track;
-    d.sizes[id] = raw['bytes'] as int? ?? 0;
+    d.sizes[id] = draft.bytes;
     return track;
   }
 
