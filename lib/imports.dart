@@ -27,6 +27,7 @@ class ImportDraft {
     this.album,
     this.genre,
     this.format,
+    this.fromVideo = false,
   });
 
   final Map _raw;
@@ -37,6 +38,9 @@ class ImportDraft {
   final int seconds, bytes, seed;
   final String name;
   final String? album, genre, format;
+
+  /// The sound was cut out of a video.
+  final bool fromVideo;
   bool keep = true;
 
   CoverStyle get style => CoverStyle.values[seed % CoverStyle.values.length];
@@ -48,7 +52,7 @@ class ImportBatch {
   ImportBatch._(this.staging);
   final Directory staging;
   final drafts = <ImportDraft>[];
-  int notAudio = 0, big = 0, failed = 0, twins = 0;
+  int notAudio = 0, big = 0, failed = 0, twins = 0, silent = 0;
 
   List<ImportDraft> get kept => [
     for (final d in drafts)
@@ -60,6 +64,7 @@ class ImportBatch {
     final parts = [
       if (twins > 0) 'уже есть: $twins',
       if (notAudio > 0) 'не аудио: $notAudio',
+      if (silent > 0) 'видео без звука: $silent',
       if (big > 0) 'больше 1 ГБ: $big',
       if (failed > 0) 'не прочитались: $failed',
     ];
@@ -82,7 +87,12 @@ class Imports extends ChangeNotifier {
   static const formats = 'MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AMR';
 
   bool busy = false;
-  int done = 0, total = 0;
+
+  /// Whether the files being read now are videos, whose sound is cut out.
+  bool video = false;
+
+  /// Files finished, files picked, and how far into the current one.
+  int done = 0, total = 0, percent = 0;
 
   /// Why the last [pick] gave nothing, if it was not the user backing out.
   String? lastError;
@@ -98,7 +108,7 @@ class Imports extends ChangeNotifier {
   /// Opens the system picker and copies every chosen file into a staging
   /// folder. Null when the user backed out or nothing could be used (then
   /// [lastError] says why).
-  Future<ImportBatch?> pick() async {
+  Future<ImportBatch?> pick({bool video = false}) async {
     lastError = null;
     if (busy) return null;
     final d = Downloads.instance;
@@ -108,17 +118,23 @@ class Imports extends ChangeNotifier {
         final a = call.arguments as List;
         done = a[0] as int;
         total = a[1] as int;
+        percent = a.length > 2 ? a[2] as int : 0;
         notifyListeners();
       }
     });
     Object? answer;
     try {
       busy = true;
+      this.video = video;
       done = 0;
       total = 0;
+      percent = 0;
       notifyListeners();
       if (await staging.exists()) await staging.delete(recursive: true);
-      answer = await _channel.invokeMethod<Object>('importAudio', staging.path);
+      answer = await _channel.invokeMethod<Object>('importAudio', {
+        'dir': staging.path,
+        'video': video,
+      });
     } on PlatformException catch (e) {
       debugPrint('import: $e');
       answer = 'error';
@@ -139,6 +155,8 @@ class Imports extends ChangeNotifier {
         batch.notAudio++;
       } else if (error == 'big') {
         batch.big++;
+      } else if (error == 'silent') {
+        batch.silent++;
       } else if (error != null) {
         batch.failed++;
       } else {
@@ -156,7 +174,9 @@ class Imports extends ChangeNotifier {
       }
     }
     if (batch.drafts.isEmpty) {
-      lastError = batch.skipped ?? 'Не нашлось аудио';
+      lastError =
+          batch.skipped ??
+          (video ? 'В видео не нашлось звука' : 'Не нашлось аудио');
       await discard(batch);
       return null;
     }
@@ -199,6 +219,7 @@ class Imports extends ChangeNotifier {
       album: text('album'),
       genre: text('genre'),
       format: _format('${raw['mime'] ?? ''}', ext),
+      fromVideo: raw['video'] == true,
     );
   }
 

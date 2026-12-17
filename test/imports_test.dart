@@ -19,6 +19,7 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   const share = MethodChannel('muse/share');
   late Directory dir;
+  bool? lastVideo;
 
   setUpAll(() async {
     dir = await Directory.systemTemp.createTemp('muse-import');
@@ -41,7 +42,9 @@ void main() {
       call,
     ) async {
       if (call.method != 'importAudio') return null;
-      final staging = call.arguments as String;
+      final args = call.arguments as Map;
+      lastVideo = args['video'] as bool;
+      final staging = args['dir'] as String;
       Directory(staging).createSync(recursive: true);
       return answer(staging);
     });
@@ -183,6 +186,50 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  test('sound cut out of a video comes in as a draft', () async {
+    picker(
+      (s) => [
+        {
+          ...file(s, 'VID_20261201_181512.mp4', ms: 63500),
+          'video': true,
+          'mime': 'audio/aac',
+        },
+        {
+          ...file(s, 'concert.mkv', ms: 240000),
+          'video': true,
+          'converted': true,
+          'mime': 'audio/aac',
+          'title': 'Live',
+          'artist': 'Band',
+        },
+        {'name': 'timelapse.mp4', 'error': 'silent'},
+      ],
+    );
+    final batch = (await Imports.instance.pick(video: true))!;
+    expect(lastVideo, isTrue);
+    expect(batch.skipped, 'Пропущено — видео без звука: 1');
+    final [clip, live] = batch.drafts;
+    expect(clip.fromVideo, isTrue);
+    expect(clip.format, 'AAC');
+    expect(clip.title, 'VID 20261201 181512');
+    expect(clip.seconds, 64);
+    expect((live.title, live.artist), ('Live', 'Band'));
+    final tracks = await Imports.instance.commit(batch);
+    expect(tracks, hasLength(2));
+    expect(tracks.first.endpoint, 'local:VID_20261201_181512.mp4');
+    expect(Downloads.instance.file(tracks.first.id).existsSync(), isTrue);
+    await Downloads.instance.remove(tracks);
+
+    // A video with no sound at all says so.
+    picker(
+      (s) => [
+        {'name': 'mute.mp4', 'error': 'silent'},
+      ],
+    );
+    expect(await Imports.instance.pick(video: true), isNull);
+    expect(Imports.instance.lastError, 'Пропущено — видео без звука: 1');
+  });
+
   testWidgets('banner → review → new playlist', (t) async {
     final semantics = t.ensureSemantics();
     await t.binding.setSurfaceSize(const Size(390, 844));
@@ -216,6 +263,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Мои файлы'), findsNothing);
     await t.tap(find.text('Импорт своих треков'));
+    await t.pumpAndSettle();
+    expect(find.text('Звук из видео'), findsOneWidget);
+    await t.tap(find.text('Аудиофайлы'));
     await io(t);
 
     expect(find.byType(ImportScreen), findsOneWidget);

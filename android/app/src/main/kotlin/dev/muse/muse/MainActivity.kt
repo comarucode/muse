@@ -28,9 +28,12 @@ class MainActivity : AudioServiceActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "importAudio") {
                     // Copies into the folder Dart names, reporting each file as it lands.
-                    val dir = call.arguments as? String ?: File(filesDir, "import").path
-                    AudioImport.pick(this, dir, { done, total ->
-                        share.invokeMethod("importProgress", listOf(done, total))
+                    val args = call.arguments as? Map<*, *>
+                    val dir = args?.get("dir") as? String ?: call.arguments as? String
+                        ?: File(filesDir, "import").path
+                    val video = args?.get("video") == true
+                    AudioImport.pick(this, dir, video, { done, total, percent ->
+                        share.invokeMethod("importProgress", listOf(done, total, percent))
                     }) { result.success(it) }
                     return@setMethodCallHandler
                 }

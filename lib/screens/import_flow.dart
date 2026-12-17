@@ -9,6 +9,7 @@ import '../imports.dart';
 import '../motion.dart';
 import '../playlists.dart';
 import '../theme.dart';
+import 'actions.dart' show showMuseSheet;
 import 'library.dart' show Mosaic, openOwnPlaylist;
 
 String tracksWord(int n) {
@@ -42,7 +43,7 @@ class ImportBanner extends StatelessWidget {
         excludeSemantics: true,
         child: Pressable(
           depth: .03,
-          onTap: im.busy ? () {} : () => startImport(context),
+          onTap: im.busy ? () {} : () => chooseImport(context),
           child: Container(
             height: 92,
             decoration: BoxDecoration(
@@ -95,7 +96,9 @@ class ImportBanner extends StatelessWidget {
                                       color: onAccent,
                                       value: im.total == 0
                                           ? null
-                                          : im.done / im.total,
+                                          : ((im.done + im.percent / 100) /
+                                                    im.total)
+                                                .clamp(0.0, 1.0),
                                     ),
                                   )
                                 : MIcon(
@@ -112,7 +115,9 @@ class ImportBanner extends StatelessWidget {
                               children: [
                                 Text(
                                   im.busy
-                                      ? 'Копирую треки'
+                                      ? (im.video
+                                            ? 'Вырезаю звук'
+                                            : 'Копирую треки')
                                       : 'Импорт своих треков',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -121,10 +126,8 @@ class ImportBanner extends StatelessWidget {
                                 const SizedBox(height: 3),
                                 Text(
                                   im.busy
-                                      ? (im.total == 0
-                                            ? 'Открываю файлы…'
-                                            : '${im.done} из ${im.total}')
-                                      : 'MP3, FLAC, M4A и другие',
+                                      ? _progress(im)
+                                      : 'Аудиофайлы или звук из видео',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: type(13, color: dim),
@@ -185,12 +188,98 @@ class _Waveform extends CustomPainter {
   bool shouldRepaint(_Waveform old) => old.color != color;
 }
 
+String _progress(Imports im) {
+  if (im.total == 0) return 'Открываю файлы…';
+  if (!im.video) return '${im.done} из ${im.total}';
+  final now = min(im.done + 1, im.total);
+  return im.total == 1
+      ? '${im.percent}%'
+      : 'Видео $now из ${im.total} · ${im.percent}%';
+}
+
+/// Asks what to bring in: audio files or the sound of videos.
+Future<void> chooseImport(BuildContext context) {
+  Haptics.selectionClick();
+  return showMuseSheet(
+    context,
+    (sheet) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Импорт', style: type(24, weight: 800, spacing: -.6)),
+          const SizedBox(height: 4),
+          Text(
+            'Файлы копируются в Muse и играют без сети',
+            style: type(13.5, color: dim),
+          ),
+          const SizedBox(height: 18),
+          for (final (video, icon, title, hint) in [
+            (
+              false,
+              CupertinoIcons.music_note_2,
+              'Аудиофайлы',
+              'MP3, FLAC, M4A, OGG, Opus, WAV и другие',
+            ),
+            (
+              true,
+              CupertinoIcons.film,
+              'Звук из видео',
+              'MP4, MKV, WebM, MOV — Muse вырежет звуковую дорожку',
+            ),
+          ])
+            _Option(
+              selected: false,
+              radio: false,
+              onTap: () {
+                Navigator.pop(sheet);
+                startImport(context, video: video);
+              },
+              leading: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(Skin.i.radius(16)),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.alphaBlend(
+                        accent.withValues(alpha: video ? .5 : .9),
+                        ink,
+                      ),
+                      Color.alphaBlend(
+                        accent.withValues(alpha: video ? .18 : .45),
+                        ink,
+                      ),
+                    ],
+                  ),
+                ),
+                child: MIcon(icon, size: 23, color: video ? white : onAccent),
+              ),
+              body: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: type(16, weight: 650)),
+                  const SizedBox(height: 2),
+                  Text(hint, style: type(12.5, color: dim)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+    scroll: false,
+  );
+}
+
 /// What the import ended with, for the message under the library.
 typedef ImportResult = ({int count, int? playlist, String? name});
 
 /// Picks files, lets the user look them over and file them into a
 /// playlist, then says what happened.
-Future<void> startImport(BuildContext context) async {
+Future<void> startImport(BuildContext context, {bool video = false}) async {
   Haptics.mediumImpact();
   final messenger = ScaffoldMessenger.maybeOf(context);
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -201,7 +290,7 @@ Future<void> startImport(BuildContext context) async {
       backgroundColor: panel,
     ),
   );
-  final batch = await Imports.instance.pick();
+  final batch = await Imports.instance.pick(video: video);
   if (batch == null) {
     if (Imports.instance.lastError case final e?) say(e);
     return;
@@ -743,6 +832,7 @@ class _DraftCard extends StatelessWidget {
                       ?d.format,
                       if (d.seconds > 0) _clock(d.seconds),
                       if (d.bytes > 0) _volume(d.bytes),
+                      if (d.fromVideo) 'из видео',
                     ].join('  ·  '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -853,8 +943,9 @@ class _Option extends StatelessWidget {
     required this.onTap,
     required this.leading,
     required this.body,
+    this.radio = true,
   });
-  final bool selected;
+  final bool selected, radio;
   final VoidCallback onTap;
   final Widget leading, body;
 
@@ -884,29 +975,32 @@ class _Option extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(child: body),
             const SizedBox(width: 10),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? accent : Colors.transparent,
-                border: Border.all(
-                  color: selected ? accent : shade(.3),
-                  width: 2,
+            if (!radio)
+              MIcon(CupertinoIcons.chevron_right, size: 15, color: dim)
+            else
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? accent : Colors.transparent,
+                  border: Border.all(
+                    color: selected ? accent : shade(.3),
+                    width: 2,
+                  ),
+                ),
+                child: AnimatedScale(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutBack,
+                  scale: selected ? 1 : 0,
+                  child: MIcon(
+                    CupertinoIcons.checkmark_alt,
+                    size: 14,
+                    color: onAccent,
+                  ),
                 ),
               ),
-              child: AnimatedScale(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutBack,
-                scale: selected ? 1 : 0,
-                child: MIcon(
-                  CupertinoIcons.checkmark_alt,
-                  size: 14,
-                  color: onAccent,
-                ),
-              ),
-            ),
           ],
         ),
       ),
