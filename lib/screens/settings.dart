@@ -9,6 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../accounts.dart';
+import '../brain.dart';
+import '../player.dart';
+import '../taste.dart';
 import '../orb.dart';
 import '../streaming.dart';
 import '../theme.dart';
@@ -79,6 +82,37 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: hairline),
+          if (BrainKind.offered.length > 1) ...[
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 6,
+              ),
+              leading: MIcon(CupertinoIcons.sparkles, color: white),
+              title: Text('Рекомендации', style: type(17, weight: 550)),
+              subtitle: ListenableBuilder(
+                listenable: Listenable.merge([
+                  Taste.instance,
+                  Accounts.instance,
+                ]),
+                builder: (_, _) => Text(
+                  Taste.instance.brain.label,
+                  style: type(13, color: dim),
+                ),
+              ),
+              trailing: MIcon(
+                CupertinoIcons.chevron_right,
+                size: 16,
+                color: dim,
+              ),
+              onTap: () => Navigator.of(context).push(
+                CupertinoPageRoute<void>(
+                  builder: (_) => const WaveBrainSettings(),
+                ),
+              ),
+            ),
+            Divider(height: 1, color: hairline),
+          ],
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 4,
@@ -401,4 +435,127 @@ class _SourcesSettingsState extends State<SourcesSettings> {
       ),
     ),
   );
+}
+
+/// Which service Muse Wave asks what sounds like what.
+class WaveBrainSettings extends StatelessWidget {
+  const WaveBrainSettings({super.key});
+
+  static const _about = {
+    BrainKind.yandex:
+        'Похожие треки и артисты из каталога Яндекса. Лучше всех знает '
+        'русскую сцену',
+    BrainKind.youtube:
+        'Радио YouTube Music и поклонники артистов. Самый большой каталог',
+    BrainKind.soundcloud:
+        'Связанные треки и артисты SoundCloud. Андеграунд и новые имена',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final player = PlayerScope.of(context);
+    return Scaffold(
+      backgroundColor: ink,
+      appBar: _header(context, 'Рекомендации'),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([Taste.instance, Accounts.instance]),
+          builder: (context, _) {
+            final taste = Taste.instance;
+            void choose(BrainKind? kind) {
+              Haptics.selectionClick();
+              taste.setBrain(kind, player.likedTracks);
+            }
+
+            Widget row(
+              IconData icon,
+              String title,
+              String subtitle,
+              bool selected,
+              VoidCallback onTap,
+            ) => Semantics(
+              selected: selected,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 6,
+                ),
+                leading: MIcon(icon, color: white),
+                title: Text(title, style: type(17, weight: 550)),
+                subtitle: Text(subtitle, style: type(13, color: dim)),
+                trailing: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 180),
+                  opacity: selected ? 1 : 0,
+                  child: MIcon(
+                    CupertinoIcons.check_mark,
+                    size: 20,
+                    color: white,
+                  ),
+                ),
+                onTap: onTap,
+              ),
+            );
+            final lanes = {
+              for (final l in Lane.values)
+                l: taste.picks.where((p) => p.lane == l).length,
+            };
+            final status = taste.busy
+                ? 'Собираю подборку…'
+                : taste.picks.isEmpty
+                ? 'Подборка появится, когда будет пара лайков или '
+                      'прослушанных треков'
+                : 'Сейчас в подборке ${taste.picks.length}: '
+                      '${lanes[Lane.close]} рядом с любимыми, '
+                      '${lanes[Lane.fresh]} от новых для вас артистов, '
+                      '${lanes[Lane.deep]} ещё у любимых';
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              children: [
+                row(
+                  CupertinoIcons.wand_stars,
+                  'Как в источниках',
+                  Source.yandexOn
+                      ? 'Яндекс, пока он подключён'
+                      : '${BrainKind.fallback.label}, а с подключённым '
+                            'Яндексом — Яндекс',
+                  !taste.brainChosen,
+                  () => choose(null),
+                ),
+                Divider(height: 1, color: hairline),
+                for (final k in BrainKind.offered) ...[
+                  row(
+                    switch (k) {
+                      BrainKind.yandex => CupertinoIcons.music_note_2,
+                      BrainKind.youtube => CupertinoIcons.play_rectangle,
+                      BrainKind.soundcloud => CupertinoIcons.cloud,
+                    },
+                    k.label,
+                    _about[k]!,
+                    taste.brainChosen && taste.brain == k,
+                    () => choose(k),
+                  ),
+                  Divider(height: 1, color: hairline),
+                ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
+                  child: Text(status, style: type(13, color: dim)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                  child: Text(
+                    'Muse сам помнит, что вы лайкаете, дослушиваете и '
+                    'пропускаете. У сервиса он спрашивает только, что на что '
+                    'похоже, без входа в аккаунт: ваши лайки туда не попадают, '
+                    'а рекомендации в самом сервисе не меняются. Сменили '
+                    'сервис — подборка соберётся заново.',
+                    style: type(13, color: faint),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 }

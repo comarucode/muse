@@ -308,6 +308,49 @@ class MusicEntry {
     ];
   }
 
+  /// Artists this one's listeners also play: the «Fans might also like»
+  /// row of a YouTube Music artist page, SoundCloud's related artists.
+  static Future<List<MusicEntry>> similarArtists(
+    Source source,
+    String id,
+  ) async {
+    if (source == Source.soundcloud) {
+      final json = await Streaming._scJson(
+        (key) =>
+            '${Streaming._sc}/users/$id/relatedartists?limit=20&client_id=$key',
+      );
+      return cloudEntries(json, Category.artists);
+    }
+    final page = await _music('browse', {'browseId': id});
+    final out = <String, MusicEntry>{};
+    for (final shelf in _nodes(page, 'musicCarouselShelfRenderer')) {
+      for (final item in (shelf['contents'] as List? ?? const [])) {
+        final row = (item as Map?)?['musicTwoRowItemRenderer'] as Map?;
+        final other =
+            row?['navigationEndpoint']?['browseEndpoint']?['browseId']
+                as String?;
+        final name = ((row?['title']?['runs'] as List?) ?? const [])
+            .map((e) => '${(e as Map)['text']}')
+            .join()
+            .trim();
+        if (other == null || !other.startsWith('UC') || other == id) continue;
+        if (name.isEmpty) continue;
+        final images =
+            row?['thumbnailRenderer']?['musicThumbnailRenderer']?['thumbnail']?['thumbnails']
+                as List?;
+        out[other] = MusicEntry(
+          Source.youtube,
+          Category.artists,
+          other,
+          name,
+          '',
+          (images?.lastOrNull as Map?)?['url'] as String?,
+        );
+      }
+    }
+    return out.values.toList();
+  }
+
   static Future<MusicEntry?> albumOf(Track track) async {
     final yt = track.endpoint?.startsWith('yt:') ?? false;
     final source = yt ? Source.youtube : Source.soundcloud;

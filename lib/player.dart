@@ -202,20 +202,27 @@ class Player extends ChangeNotifier {
   List<Track>? _extendingQueue;
   bool _askedForMore = false;
 
-  Future<void> startWave(List<Track> opening) async {
+  /// The wave grows out of one song rather than out of the listener's taste.
+  bool _radio = false;
+
+  Future<void> startWave(List<Track> opening, {bool radio = false}) async {
     if (opening.isEmpty) return;
     shuffle = false;
     repeat = false;
+    _radio = radio;
     await play(opening.first, opening, Duration.zero, true);
   }
 
   /// An endless mix that grows out of one song. If that song is already on,
   /// it keeps playing and only what comes after changes.
   Future<void> radio(Track seed) async {
-    if (seed.id != _current.id || !started) return startWave([seed]);
+    if (seed.id != _current.id || !started) {
+      return startWave([seed], radio: true);
+    }
     shuffle = false;
     repeat = false;
     wave = true;
+    _radio = true;
     _queue = [_current];
     notifyListeners();
     await _extend();
@@ -233,8 +240,15 @@ class Player extends ChangeNotifier {
 
   Future<void> _fetchMore(List<Track> queue) async {
     try {
-      final more = await Streaming.related(_queue.last)
-          .timeout(const Duration(seconds: 10));
+      // Muse Wave goes on with what was picked for the listener; a radio,
+      // or a wave with nothing picked yet, with songs like the last one.
+      final picked = wave && !_radio
+          ? Taste.instance.more(queue, likedTracks)
+          : const <Track>[];
+      final more = picked.isNotEmpty
+          ? picked
+          : await Streaming.related(_queue.last)
+                .timeout(const Duration(seconds: 10));
       // Another queue may have been started meanwhile.
       if (!_disposed && identical(queue, _queue)) {
         final have = {for (final t in queue) songKey(t)};
@@ -512,6 +526,18 @@ class Player extends ChangeNotifier {
       }
       return;
     }
+    // Moving on within the first half minute says the song did not fit.
+    final previous = _current;
+    final skipped =
+        wave &&
+        queue == null &&
+        started &&
+        !failed &&
+        previous.live &&
+        previous.id != track.id &&
+        _loaded == previous.id &&
+        _listen?.isActive == true &&
+        _at(track) > _at(previous);
     // Picking another list leaves the wave.
     if (queue != null) wave = asWave;
     // A copy: playlists on screen must not change when the queue does.
@@ -523,6 +549,10 @@ class Player extends ChangeNotifier {
       ..remove(track.id)
       ..add(track.id);
     _current = track;
+    if (skipped) {
+      Taste.instance.skipped(previous);
+      _adaptWave();
+    }
     _measured = null;
     _activeAudio = null;
     _base = Duration.zero;
@@ -626,6 +656,7 @@ class Player extends ChangeNotifier {
       _listen = Timer(const Duration(seconds: 30), () {
         if (token == _token && _wantPlay) {
           Taste.instance.record(track, listened: true);
+          _adaptWave();
         }
       });
     } catch (e) {
@@ -737,6 +768,20 @@ class Player extends ChangeNotifier {
     if (next.art != null) {
       onArtwork?.call(next.art!);
     }
+  }
+
+  /// Reorders what is left of the wave after the listener's reaction.
+  void _adaptWave() {
+    if (!wave || _radio) return;
+    final i = _at(_current);
+    if (i < 0 || i >= _queue.length - 1) return;
+    _queue.replaceRange(
+      i + 1,
+      _queue.length,
+      Taste.instance.adapt(_queue.sublist(i + 1)),
+    );
+    _prepared = null;
+    notifyListeners();
   }
 
   /// Where a track stands in the queue. By id: the same song can be a
@@ -956,6 +1001,10 @@ class Player extends ChangeNotifier {
       likedTracks.removeWhere((e) => e.id == track.id);
     } else {
       likedTracks.insert(0, track);
+      if (wave && track.id == _current.id) {
+        Taste.instance.loved(track);
+        _adaptWave();
+      }
     }
     Store.write('likes', [for (final t in likedTracks) t.toJson()]);
     notifyListeners();

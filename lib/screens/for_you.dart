@@ -89,10 +89,7 @@ class ForYou extends StatelessWidget {
               )
             else
               _Shelf(
-                [
-                  for (final p in picks)
-                    (p.track, 'Похоже на «${p.because.title}»'),
-                ],
+                [for (final p in picks) (p.track, p.note)],
                 queue,
                 size: 156,
               ),

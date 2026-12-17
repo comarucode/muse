@@ -139,10 +139,11 @@ class Accounts extends ChangeNotifier {
     final id = '${o['id'] ?? ''}';
     final title = '${o['title'] ?? ''}'.trim();
     if (id.isEmpty || title.isEmpty || o['available'] == false) return null;
-    final artists = [
-      for (final a in (o['artists'] as List? ?? const []))
-        '${(a as Map)['name']}',
-    ].join(', ');
+    final people = <String, String>{
+      for (final a in (o['artists'] as List? ?? const []).whereType<Map>())
+        if (a['name'] != null) '${a['name']}': 'ya:${a['id'] ?? ''}',
+    };
+    final artists = people.keys.join(', ');
     final cover = o['coverUri'] as String?;
     return Streaming.make(
       'ya$id',
@@ -152,6 +153,12 @@ class Accounts extends ChangeNotifier {
       ((o['durationMs'] as num?)?.toInt() ?? 0) ~/ 1000,
       cover == null ? null : 'https://${cover.replaceAll('%%', '400x400')}',
       'ya:$id',
+      null,
+      false,
+      null,
+      null,
+      null,
+      people,
     );
   }
 

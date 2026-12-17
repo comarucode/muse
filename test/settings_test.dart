@@ -44,10 +44,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
-    // «Источники» is there only where streaming is.
+    // «Рекомендации» and «Источники» are there only where streaming is.
     expect(
       find.byType(ListTile),
-      findsNWidgets(Streaming.youtubeEnabled ? 5 : 4),
+      findsNWidgets(Streaming.youtubeEnabled ? 6 : 4),
     );
     expect(
       find.text('Источники'),
