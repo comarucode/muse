@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'brain.dart';
 import 'data.dart';
+import 'names.dart';
 import 'store.dart';
 
 /// Where a pick came from.
@@ -70,33 +71,9 @@ String _first(String artist) => artist
     .first
     .trim();
 
-/// Cyrillic letters that look Latin are read as Latin, so that «РНАRАОН»
-/// and «PHARAOH» are one artist.
-const _lookalike = {
-  'а': 'a',
-  'в': 'b',
-  'е': 'e',
-  'ё': 'e',
-  'к': 'k',
-  'м': 'm',
-  'н': 'h',
-  'о': 'o',
-  'р': 'p',
-  'с': 'c',
-  'т': 't',
-  'у': 'y',
-  'х': 'x',
-  'і': 'i',
-};
-
-String _plain(String s) => s
-    .toLowerCase()
-    .split(RegExp(r'[(\[]'))
-    .first
-    .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '')
-    .split('')
-    .map((c) => _lookalike[c] ?? c)
-    .join();
+/// A comparable form: up to the first bracket, one script, one spelling
+/// (see names.dart), so «Оксимирон» and «Oxxxymiron» are one artist.
+String _plain(String s) => spellingKey(s.split(RegExp(r'[(\[]')).first);
 
 String _artistName(String name) => _plain(_first(name));
 

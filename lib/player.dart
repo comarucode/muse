@@ -101,7 +101,24 @@ class Player extends ChangeNotifier {
   int _retries = 0;
   Duration? _stableFrom;
   bool _tryOther = false;
-  bool _alternateTried = false;
+
+  /// Services already asked for a stand-in of the current track.
+  final _tried = <String>{};
+
+  /// A short word about the track, shown in place of the artist for a few
+  /// seconds: which service it plays from when its own one failed.
+  String? notice;
+  Timer? _noticeTimer;
+
+  void _tell(String text) {
+    notice = text;
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(const Duration(seconds: 6), () {
+      notice = null;
+      if (!_disposed) notifyListeners();
+    });
+  }
+
   final _level = ValueNotifier<double>(1);
   ValueListenable<double> get volume => _level;
   double _fadeGain = 1;
@@ -356,7 +373,7 @@ class Player extends ChangeNotifier {
           _stableFrom ??= pos;
           if (pos - _stableFrom! >= const Duration(seconds: 12)) {
             _retries = 0;
-            _alternateTried = false;
+            _tried.clear();
           }
         }
         _lookAhead();
@@ -560,8 +577,9 @@ class Player extends ChangeNotifier {
     _lastGood = from;
     _retries = 0;
     _stableFrom = null;
-    _alternateTried = false;
+    _tried.clear();
     _tryOther = false;
+    notice = null;
     _prepared = null;
     _askedForMore = false;
     _stall?.cancel();
@@ -602,7 +620,7 @@ class Player extends ChangeNotifier {
       final local = d.saved[track.id];
       final source = local == null
           ? (_tryOther
-                ? await Streaming.alternative(track)
+                ? await Streaming.alternative(track, _tried)
                 : await Streaming.resolve(track))
           : (
               url: d.file(track.id).uri.toString(),
@@ -630,6 +648,12 @@ class Player extends ChangeNotifier {
       }
       _stableFrom = null;
       _activeAudio = source.info;
+      if (_tryOther && source.info.provider != null) {
+        _tell(
+          'Не заиграл в ${Streaming.sourceName(track) ?? 'источнике'} · '
+          'играет из ${source.info.provider}',
+        );
+      }
       _loaded = track.id;
       for (final length in [_audio.duration, reported, local?.length]) {
         if (length != null && length.inMilliseconds > 0) {
@@ -679,6 +703,7 @@ class Player extends ChangeNotifier {
     final endpoint = track.endpoint ?? '';
     final renewable =
         endpoint.startsWith('yt:') ||
+        endpoint.startsWith('ya:') ||
         endpoint.startsWith('https://api-v2.soundcloud.com/');
     final transient =
         error is TimeoutException ||
@@ -703,14 +728,20 @@ class Player extends ChangeNotifier {
         (renewable &&
             error is PlayerException &&
             [2004, 2005, 2008].contains(error.code));
+    // Not playing from its own service: the same recording from another.
+    final streamed =
+        Streaming.sourceName(track) != null &&
+        !Downloads.instance.offline &&
+        !Downloads.instance.saved.containsKey(track.id);
     final switchSource =
-        remote && !_alternateTried && (_retries >= 1 || !retryable);
+        streamed &&
+        Streaming.standIns(track, _tried).isNotEmpty &&
+        (_retries >= 1 || !retryable);
     if (_wantPlay &&
         (switchSource ||
             (retryable && _retries < (remote ? 4 : 2)) ||
-            (_tryOther && _retries < 4))) {
-      _tryOther = switchSource;
-      if (switchSource) _alternateTried = true;
+            (_tryOther && retryable && _retries < 4))) {
+      _tryOther = switchSource || (_tryOther && retryable);
       final next = ++_token;
       _retries++;
       _loaded = null;
@@ -1080,6 +1111,7 @@ class Player extends ChangeNotifier {
     _watch?.cancel();
     _listen?.cancel();
     _early?.cancel();
+    _noticeTimer?.cancel();
 
     _autosave?.cancel();
     _sleep?.cancel();

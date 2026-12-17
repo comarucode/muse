@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'accounts.dart';
+import 'names.dart';
 import 'cover.dart';
 import 'data.dart';
 import 'store.dart';
@@ -816,25 +817,71 @@ class Streaming {
 
   // The decoder can fail after URL resolution succeeded. Try a single
   // matching recording on the other provider, without bouncing back.
-  static Future<ResolvedAudio> alternative(Track t) =>
-      _alternate(t).timeout(const Duration(seconds: 12));
-  static Future<ResolvedAudio> _alternate(Track t) async {
+  /// Where [t] streams from: Яндекс, YouTube, SoundCloud, or null.
+  static String? sourceName(Track t) {
     final e = t.endpoint ?? '';
-    final yt = e.startsWith('yt:');
-    if (!yt && (!youtubeEnabled || !e.startsWith(_sc)))
-      throw const HttpException('No alternative');
+    if (e.startsWith('ya:')) return 'Яндекс Музыка';
+    if (e.startsWith('yt:')) return 'YouTube';
+    if (e.startsWith(_sc) || e.contains('soundcloud:tracks:')) {
+      return 'SoundCloud';
+    }
+    return null;
+  }
+
+  /// The services to look in when [t] will not play, in order, leaving out
+  /// its own and those in [tried].
+  static List<String> standIns(Track t, Set<String> tried) => [
+    for (final s in [
+      if (Source.yandexOn) 'Яндекс Музыка',
+      if (youtubeEnabled) 'YouTube',
+      'SoundCloud',
+    ])
+      if (s != sourceName(t) && !tried.contains(s)) s,
+  ];
+
+  /// The same recording from another service, when [t] does not play from
+  /// its own. Services are tried in turn and added to [tried], so a
+  /// stand-in that fails as well leads to the next one.
+  static Future<ResolvedAudio> alternative(Track t, Set<String> tried) =>
+      _alternate(t, tried).timeout(const Duration(seconds: 30));
+  static Future<ResolvedAudio> _alternate(Track t, Set<String> tried) async {
     final q = '${t.artist.split(',').first} ${t.title}';
-    final candidates = await (yt ? soundcloudSearch(q) : youtubeSearch(q));
-    final match = verifiedMatch(t, candidates);
-    if (match == null) throw const HttpException('No matching recording');
-    return _resolve(match, null, false);
+    Object? last;
+    for (final s in standIns(t, tried)) {
+      tried.add(s);
+      try {
+        final found = await switch (s) {
+          'Яндекс Музыка' => Accounts.instance.yandexSearch(q),
+          'YouTube' => youtubeSearch(q),
+          _ => soundcloudSearch(q),
+        }.timeout(const Duration(seconds: 10));
+        final match = verifiedMatch(t, [
+          for (final c in found)
+            if (!c.locked) c,
+        ]);
+        if (match == null) continue;
+        if (s == 'Яндекс Музыка') {
+          final url = await Accounts.instance.yandexUrl(
+            match.endpoint!.substring(3),
+          );
+          return (
+            url: url,
+            hls: false,
+            info: (provider: 'Яндекс Музыка', format: 'MP3'),
+          );
+        }
+        return await _resolve(match, null, false);
+      } catch (e) {
+        debugPrint('muse: no stand-in from $s: $e');
+        last = e;
+      }
+    }
+    throw last ?? const HttpException('No matching recording');
   }
 
   static Track? verifiedMatch(Track t, List<Track> candidates) {
-    String norm(String text) => text
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
-        .trim();
+    // One spelling: «Оксимирон» on one service is «Oxxxymiron» on another.
+    final norm = spelling;
     final artist = norm(t.artist.split(RegExp(r',| и | & ')).first);
     if (artist.isEmpty || t.seconds <= 0) return null;
     return sameSong(
@@ -992,22 +1039,25 @@ class Streaming {
   /// null if none is close enough.
   static Track? sameSong(Track wanted, List<Track> candidates) {
     String plain(String s) =>
-        s.toLowerCase().split(RegExp(r'[(\[]| - ')).first.trim();
+        spelling(s.toLowerCase().split(RegExp(r'[(\[]| - ')).first);
     final title = plain(wanted.title);
-    final artist = wanted.artist.split(RegExp(r',| и ')).first.toLowerCase();
+    final artist = spelling(wanted.artist.split(RegExp(r',| и ')).first);
     final asked = wanted.title.toLowerCase();
     Track? best;
     var bestScore = 0.0;
     for (final c in candidates) {
       final name = c.title.toLowerCase();
+      final spelt = ' ${spelling(c.title)} ';
       final off = (c.seconds - wanted.seconds).abs();
-      if (c.locked || off > 8 || !name.contains(title)) continue;
+      if (c.locked || off > 8 || title.isEmpty || !spelt.contains(' $title ')) {
+        continue;
+      }
       // A remix or a cover of the right length is still not the song.
       if (_changed(name, asked)) continue;
       var score = 20.0 - off;
-      if (c.artist.toLowerCase().contains(artist)) {
+      if (spelling(c.artist).contains(artist)) {
         score += 20;
-      } else if (name.contains(artist)) {
+      } else if (spelt.contains(' $artist ')) {
         score += 10;
       }
       if (score > bestScore) {

@@ -134,7 +134,7 @@ class PlayerMorph extends StatelessWidget {
                         child: line(
                           player.failed && v > .5
                               ? player.failure
-                              : track.artist,
+                              : (v > .5 ? player.notice : null) ?? track.artist,
                           type(mix(12.5, look.artistSize), color: dim),
                           1,
                         ),

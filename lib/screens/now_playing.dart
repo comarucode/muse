@@ -307,14 +307,17 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => chooseArtist(context, t),
                 child: Text(
-                  player.failed ? player.failure : t.artist,
+                  player.failed
+                      ? player.failure
+                      : (t.id == player.current.id ? player.notice : null) ??
+                            t.artist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: type(look.artistSize, color: dim),
                 ),
               ),
             ),
-            'artist${t.id}${player.failed}',
+            'artist${t.id}${player.failed}${player.notice != null}',
             shift: 0.1,
           ),
         ],
