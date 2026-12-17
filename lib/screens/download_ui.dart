@@ -416,7 +416,7 @@ class DownloadSettings extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Скачано треков · ${d.saved.length}',
+                            'Скачано треков · ${d.saved.values.where((t) => t.endpoint?.startsWith('local:') != true).length}',
                             style: type(14, color: dim),
                           ),
                           const SizedBox(height: 5),

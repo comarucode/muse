@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import java.io.File
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,7 +13,8 @@ import io.flutter.plugin.common.MethodChannel
 // lock-screen controls) when the app is in the background.
 class MainActivity : AudioServiceActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!WavePhoto.result(this, requestCode, resultCode, data)) {
+        if (!WavePhoto.result(this, requestCode, resultCode, data) &&
+            !AudioImport.result(this, requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data)
         }
     }
@@ -21,8 +23,17 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Comes from src/personal or src/store, chosen in build.gradle.kts.
         registerServices(this, flutterEngine.dartExecutor.binaryMessenger)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muse/share")
+        val share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muse/share")
+        share
             .setMethodCallHandler { call, result ->
+                if (call.method == "importAudio") {
+                    // Copies into the folder Dart names, reporting each file as it lands.
+                    val dir = call.arguments as? String ?: File(filesDir, "import").path
+                    AudioImport.pick(this, dir, { done, total ->
+                        share.invokeMethod("importProgress", listOf(done, total))
+                    }) { result.success(it) }
+                    return@setMethodCallHandler
+                }
                 if (call.method == "wavePhoto") {
                     WavePhoto.pick(this) { result.success(it) }
                     return@setMethodCallHandler

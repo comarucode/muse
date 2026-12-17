@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -29,7 +30,10 @@ class CachedArt extends ImageProvider<CachedArt> {
 
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     try {
-      final file = await DefaultCacheManager().getSingleFile(url);
+      // Covers of the user's own files sit next to them on the phone.
+      final file = url.startsWith('file://')
+          ? File(Uri.parse(url).toFilePath())
+          : await DefaultCacheManager().getSingleFile(url);
       return await decode(
         await ui.ImmutableBuffer.fromUint8List(await file.readAsBytes()),
       );

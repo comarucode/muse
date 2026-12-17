@@ -107,7 +107,9 @@ class HomeWidgets {
 
   Future<void> artwork(String key) async {
     try {
-      final f = await DefaultCacheManager().getSingleFile(key);
+      final f = key.startsWith('file://')
+          ? File(Uri.parse(key).toFilePath())
+          : await DefaultCacheManager().getSingleFile(key);
       if (url != key) return;
       final codec = await ui.instantiateImageCodec(
         await f.readAsBytes(),

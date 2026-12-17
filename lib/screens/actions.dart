@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 
 import '../heart.dart';
+import '../imports.dart';
 
 import 'dart:async';
 
@@ -828,6 +829,66 @@ Future<String?> askName(BuildContext context, [String? current]) {
   );
 }
 
+/// Title and artist for one of the user's own files.
+Future<(String, String)?> askTrackNames(BuildContext context, Track t) {
+  var title = t.title, artist = t.artist;
+  InputDecoration field(String hint) => InputDecoration(
+    labelText: hint,
+    labelStyle: type(13, color: faint),
+    counterText: '',
+    enabledBorder: UnderlineInputBorder(
+      borderSide: BorderSide(color: hairline),
+    ),
+    focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: white)),
+  );
+  return showDialog<(String, String)>(
+    context: context,
+    useRootNavigator: true,
+    builder: (context) => AlertDialog(
+      backgroundColor: ink,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: BorderSide(color: shade(0.2)),
+      ),
+      title: Text('Свой трек', style: type(20, weight: 700)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            initialValue: t.title,
+            autofocus: true,
+            maxLength: 120,
+            style: type(17),
+            cursorColor: white,
+            onChanged: (v) => title = v,
+            decoration: field('Название'),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            initialValue: t.artist,
+            maxLength: 120,
+            style: type(17),
+            cursorColor: white,
+            onChanged: (v) => artist = v,
+            onFieldSubmitted: (_) => Navigator.pop(context, (title, artist)),
+            decoration: field('Исполнитель'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('Отмена', style: type(15, color: dim)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, (title, artist)),
+          child: Text('Сохранить', style: type(15, weight: 700)),
+        ),
+      ],
+    ),
+  );
+}
+
 class _TrackSheet extends StatefulWidget {
   const _TrackSheet(this.track, this.player, this.openAuthor);
   final VoidCallback openAuthor;
@@ -1105,6 +1166,13 @@ class _TrackSheetState extends State<_TrackSheet> {
                   close();
                 }),
               ],
+              if (Imports.isLocal(track))
+                row(CupertinoIcons.pencil, 'Изменить название', () async {
+                  final names = await askTrackNames(context, track);
+                  if (names == null) return;
+                  await Imports.instance.rename(track, names.$1, names.$2);
+                  close();
+                }),
               row(CupertinoIcons.person, 'Об артисте', () {
                 close();
                 widget.openAuthor();

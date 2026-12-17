@@ -5,6 +5,7 @@ import 'dart:async';
 
 import '../store.dart';
 import '../downloads.dart';
+import '../imports.dart';
 import 'download_ui.dart';
 
 import 'dart:math';
@@ -112,7 +113,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
         listenable: Downloads.instance,
         builder: (context, _) {
           final d = Downloads.instance;
-          final local = d.saved.values.toList().reversed.toList();
+          final local = d.saved.values
+              .where((t) => !Imports.isLocal(t))
+              .toList()
+              .reversed
+              .toList();
           return Column(
             children: [
               for (final t in [...d.queue.values, ...d.failedTracks.values])
@@ -132,6 +137,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           );
         },
       ),
+      4 => _MyFiles(list),
       _ => list(liked, 'Нажмите на сердце у трека, и он появится здесь.'),
     };
 
@@ -152,18 +158,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
         Reveal(
           index: 2,
-          child: Padding(
+          // Five tabs do not fit a phone at a readable size: they scroll.
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: _Tabs(
-                  const ['Плейлисты', 'История', 'Любимое', 'Скачанное'],
-                  _section,
-                  (i) => setState(() => _section = i),
-                ),
-              ),
+            child: _Tabs(
+              const [
+                'Плейлисты',
+                'История',
+                'Любимое',
+                'Скачанное',
+                'Мои файлы',
+              ],
+              _section,
+              (i) => setState(() => _section = i),
             ),
           ),
         ),
@@ -192,6 +201,200 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       ],
     );
+  }
+}
+
+/// The "Мои файлы" tab: the user's own audio, brought in from the phone.
+class _MyFiles extends StatelessWidget {
+  const _MyFiles(this.list);
+  final Widget Function(List<Track>, String) list;
+
+  Future<void> _import(BuildContext context) async {
+    Haptics.mediumImpact();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final said = await Imports.instance.pick();
+    if (said == null) return;
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(said, style: type(14)),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: panel,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([Imports.instance, Downloads.instance]),
+    builder: (context, _) {
+      final imports = Imports.instance;
+      final tracks = imports.tracks;
+      final player = PlayerScope.of(context);
+      final minutes = tracks.fold<int>(0, (s, t) => s + t.seconds) ~/ 60;
+
+      void start(bool shuffle) {
+        if (tracks.isEmpty) return;
+        Haptics.mediumImpact();
+        player.shuffle = shuffle;
+        player.play(
+          shuffle ? tracks[Random().nextInt(tracks.length)] : tracks.first,
+          tracks,
+        );
+      }
+
+      Widget chip(
+        String label,
+        IconData icon,
+        VoidCallback? onTap, {
+        bool strong = false,
+      }) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: onTap ?? () {},
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: onTap == null ? .45 : 1,
+            child: Container(
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: strong ? accent : shade(.08),
+                borderRadius: BorderRadius.circular(Skin.i.radius(21)),
+                border: strong
+                    ? null
+                    : Border.all(color: shade(.14), width: .7),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  MIcon(icon, size: 18, color: strong ? onAccent : white),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: type(
+                      14,
+                      weight: 600,
+                      color: strong ? onAccent : white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: chip(
+                      imports.busy ? 'Копирую…' : 'Добавить файлы',
+                      CupertinoIcons.add,
+                      imports.busy ? null : () => _import(context),
+                      strong: true,
+                    ),
+                  ),
+                ),
+                if (tracks.isNotEmpty)
+                  for (final (shuffle, label, icon) in [
+                    (false, 'Слушать', CupertinoIcons.play_fill),
+                    (true, 'Вперемешку', CupertinoIcons.shuffle),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: Semantics(
+                        button: true,
+                        label: label,
+                        excludeSemantics: true,
+                        child: Tooltip(
+                          message: label,
+                          child: Pressable(
+                            depth: .095,
+                            onTap: () => start(shuffle),
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: shade(.08),
+                                border: Border.all(
+                                  color: shade(.14),
+                                  width: .7,
+                                ),
+                              ),
+                              child: MIcon(icon, size: 19, color: white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            child: imports.busy
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          imports.total == 0
+                              ? 'Открываю файлы…'
+                              : 'Копирую ${imports.done} из ${imports.total}',
+                          style: type(13, color: dim),
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            minHeight: 3,
+                            value: imports.total == 0
+                                ? null
+                                : imports.done / imports.total,
+                            color: accent,
+                            backgroundColor: shade(.1),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          if (tracks.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+              child: Text(
+                '${tracks.length} ${_plural(tracks.length)}  ·  $minutes мин',
+                style: type(13, color: faint),
+              ),
+            ),
+          list(
+            tracks,
+            'Свои треки с телефона: ${Imports.formats} и другие форматы, '
+            'которые понимает система. Они играют без сети и остаются '
+            'только на этом устройстве.',
+          ),
+        ],
+      );
+    },
+  );
+
+  static String _plural(int n) {
+    final ten = n % 10, hundred = n % 100;
+    if (ten == 1 && hundred != 11) return 'трек';
+    if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) return 'трека';
+    return 'треков';
   }
 }
 

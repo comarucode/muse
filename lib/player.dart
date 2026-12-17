@@ -717,7 +717,9 @@ class Player extends ChangeNotifier {
     _listen?.cancel();
     failure = explain(error);
     if (failure == 'Не удалось воспроизвести') {
-      final service = _current.endpoint?.startsWith('yt:') == true
+      final service = _current.endpoint?.startsWith('local:') == true
+          ? 'Файл'
+          : _current.endpoint?.startsWith('yt:') == true
           ? 'YouTube'
           : 'SoundCloud';
       failure = '$service · ${error.runtimeType}';

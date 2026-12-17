@@ -63,7 +63,10 @@ class Downloads extends ChangeNotifier {
 
   Future<void> clearAll() async {
     cancel([...queue.values, ...failedTracks.values]);
-    await remove(saved.values);
+    // The user's own files are not downloads: keep them.
+    await remove(
+      saved.values.where((t) => t.endpoint?.startsWith('local:') != true),
+    );
   }
 
   final failedTracks = <int, Track>{};
