@@ -17,6 +17,7 @@ import 'streaming.dart';
 import 'data.dart';
 import 'intro.dart';
 import 'media.dart';
+import 'accounts.dart';
 import 'playlists.dart';
 import 'glass.dart';
 import 'player.dart';
@@ -68,6 +69,7 @@ Future<void> main() async {
   await Taste.instance.load();
   await Sound.instance.load();
   await Playlists.instance.load();
+  await Accounts.instance.load();
   final saved = await Store.read('likes');
   final player = Player(first.tracks, liked: Track.listFrom(saved))
     ..onArtwork = (url) => CachedArt.of(url).resolve(ImageConfiguration.empty);

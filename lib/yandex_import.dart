@@ -75,11 +75,15 @@ class ExternalTrack {
     required this.seconds,
     this.album,
     this.cover,
+    this.direct,
   });
 
   final String id, title, artist;
   final String? album, cover;
   final int seconds;
+
+  /// The track as Yandex itself plays it.
+  final Track? direct;
   MatchState state = MatchState.waiting;
 
   /// The same recording on YouTube or SoundCloud, once found.
@@ -243,6 +247,7 @@ class YandexImport {
       seconds: ((o['durationMs'] as num?)?.toInt() ?? 0) ~/ 1000,
       album: album is Map ? album['title'] as String? : null,
       cover: _art(o['coverUri'] ?? (album is Map ? album['coverUri'] : null)),
+      direct: Accounts.yaTrack(o),
     );
   }
 
@@ -275,13 +280,32 @@ class YandexImport {
     return Track.fromJson(match.toJson()..['art'] = row.cover);
   }
 
+  /// Whether imported tracks come straight from Yandex: it is a source.
+  @visibleForTesting
+  static bool Function() direct = () => Source.yandexOn;
+
   /// Finds every row, four at a time, calling [changed] as each settles.
+  /// With Yandex as a source, its own tracks are taken as they are and
+  /// only the ones it cannot play are searched for elsewhere.
   /// Stops early when [stopped] says so.
   static Future<void> findAll(
     List<ExternalTrack> rows, {
     required VoidCallback changed,
     required bool Function() stopped,
   }) async {
+    if (direct()) {
+      for (final r in rows) {
+        if (r.direct case final t?) {
+          r.match = t;
+          r.state = MatchState.found;
+        }
+      }
+      changed();
+      rows = [
+        for (final r in rows)
+          if (r.match == null) r,
+      ];
+    }
     var next = 0;
     Future<void> worker() async {
       while (next < rows.length && !stopped()) {

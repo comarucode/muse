@@ -78,7 +78,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   List<MusicEntry> _items(Category k, String q) {
     final lists = [
-      for (final src in Source.available)
+      for (final src in Source.catalogues)
         if (_entries[(src, k)] != null) _entries[(src, k)]!,
     ];
     final hits = [
@@ -200,14 +200,17 @@ class _SearchScreenState extends State<SearchScreen> {
       _remembered = false;
       if (_searching && source != Source.flac) {
         for (final k in [Category.artists, Category.albums]) {
-          _pending[k] = source == Source.all ? Source.available.length - 1 : 1;
+          _pending[k] = source == Source.all
+              ? Source.catalogues.length
+              : (Source.catalogues.contains(source) ? 1 : 0);
+          if (_pending[k] == 0) _pending.remove(k);
         }
       }
     });
     if (!_searching) return;
     _debounce = Timer(const Duration(milliseconds: 450), () {
-      for (final s in Source.available) {
-        if (s != Source.all && (source == Source.all || s == source)) {
+      for (final s in Source.catalogues) {
+        if (source == Source.all || s == source) {
           for (final k in [Category.artists, Category.albums]) {
             _lookup(ask, q, s, k);
           }
@@ -266,6 +269,8 @@ class _SearchScreenState extends State<SearchScreen> {
           ? Source.flac
           : (t.endpoint?.startsWith('yt:') ?? false)
           ? Source.youtube
+          : (t.endpoint?.startsWith('ya:') ?? false)
+          ? Source.yandex
           : Source.soundcloud;
       return (_source == Source.all || _source == provider) &&
           '${t.title} ${t.artist} ${t.genre}'.toLowerCase().contains(q);

@@ -8,7 +8,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../accounts.dart';
 import '../orb.dart';
+import '../streaming.dart';
 import '../theme.dart';
 import '../motion.dart';
 
@@ -92,6 +94,41 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: hairline),
+          if (Streaming.youtubeEnabled) ...[
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 6,
+              ),
+              leading: MIcon(
+                CupertinoIcons.antenna_radiowaves_left_right,
+                color: white,
+              ),
+              title: Text('Источники', style: type(17, weight: 550)),
+              subtitle: ListenableBuilder(
+                listenable: Accounts.instance,
+                builder: (_, _) => Text(
+                  [
+                    if (Source.yandexOn) 'Яндекс',
+                    'YouTube',
+                    'SoundCloud',
+                  ].join(', '),
+                  style: type(13, color: dim),
+                ),
+              ),
+              trailing: MIcon(
+                CupertinoIcons.chevron_right,
+                size: 16,
+                color: dim,
+              ),
+              onTap: () => Navigator.of(context).push(
+                CupertinoPageRoute<void>(
+                  builder: (_) => const SourcesSettings(),
+                ),
+              ),
+            ),
+            Divider(height: 1, color: hairline),
+          ],
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
               vertical: 6,
@@ -228,6 +265,139 @@ class _Credit extends StatelessWidget {
           const SizedBox(width: 3),
           const MIcon(CupertinoIcons.arrow_up_right, size: 13),
         ],
+      ),
+    ),
+  );
+}
+
+/// Where music comes from. Yandex Music joins once the user signs in.
+class SourcesSettings extends StatefulWidget {
+  const SourcesSettings({super.key});
+
+  @override
+  State<SourcesSettings> createState() => _SourcesSettingsState();
+}
+
+class _SourcesSettingsState extends State<SourcesSettings> {
+  ({String name, bool plus})? account;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (!Accounts.instance.connected(Service.yandex)) {
+      setState(() => account = null);
+      return;
+    }
+    try {
+      final a = await Accounts.instance.yandexAccount();
+      if (mounted) setState(() => account = a);
+    } catch (e) {
+      debugPrint('muse: yandex account: $e');
+    }
+  }
+
+  Future<void> _toggle() async {
+    if (busy) return;
+    Haptics.selectionClick();
+    final accounts = Accounts.instance;
+    setState(() => busy = true);
+    try {
+      if (accounts.connected(Service.yandex)) {
+        await accounts.disconnect(Service.yandex);
+      } else {
+        await accounts.connect(Service.yandex);
+      }
+    } catch (e) {
+      debugPrint('muse: yandex sign-in: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось открыть вход в Яндекс')),
+        );
+      }
+    }
+    if (!mounted) return;
+    setState(() => busy = false);
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ink,
+    appBar: _header(context, 'Источники'),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: Accounts.instance,
+        builder: (context, _) {
+          final on = Accounts.instance.connected(Service.yandex);
+          final a = account;
+          Widget row(
+            IconData icon,
+            String title,
+            String subtitle, {
+            Widget? trailing,
+            VoidCallback? onTap,
+          }) => ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: 6,
+            ),
+            leading: MIcon(icon, color: white),
+            title: Text(title, style: type(17, weight: 550)),
+            subtitle: Text(subtitle, style: type(13, color: dim)),
+            trailing: trailing,
+            onTap: onTap,
+          );
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            children: [
+              row(
+                CupertinoIcons.music_note_2,
+                'Яндекс Музыка',
+                !on
+                    ? 'Поиск, звук и импорт плейлистов прямо из Яндекса'
+                    : a == null
+                    ? 'Подключено'
+                    : a.plus
+                    ? '${a.name} · Плюс'
+                    : '${a.name} · без Плюса, треки найдутся '
+                          'на YouTube и SoundCloud',
+                trailing: busy
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: dim,
+                        ),
+                      )
+                    : Text(
+                        on ? 'Выйти' : 'Войти',
+                        style: type(15, weight: 650, color: on ? dim : white),
+                      ),
+                onTap: _toggle,
+              ),
+              Divider(height: 1, color: hairline),
+              row(CupertinoIcons.play_rectangle, 'YouTube', 'Всегда включён'),
+              Divider(height: 1, color: hairline),
+              row(CupertinoIcons.cloud, 'SoundCloud', 'Всегда включён'),
+              Divider(height: 1, color: hairline),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
+                child: Text(
+                  'Когда Яндекс подключён, поиск сначала показывает его '
+                  'треки, а импорт по ссылке берёт треки прямо из него. '
+                  'Если Яндекс не отдаёт песню целиком, она играет из '
+                  'другого источника.',
+                  style: type(13, color: faint),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     ),
   );

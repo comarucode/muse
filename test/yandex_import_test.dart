@@ -11,6 +11,7 @@ import 'package:muse/player.dart';
 import 'package:muse/screens/library.dart';
 import 'package:muse/screens/link_import.dart';
 import 'package:muse/store.dart';
+import 'package:muse/streaming.dart' show audioInfo;
 import 'package:muse/yandex_import.dart';
 
 import 'shp_test.dart' show TestPlayer;
@@ -203,6 +204,56 @@ void main() {
     expect(changes, greaterThanOrEqualTo(6));
   });
 
+  test(
+    'with Yandex as a source, its own tracks are taken as they are',
+    () async {
+      final searched = <String>[];
+      YandexImport.search = (q) async {
+        searched.add(q);
+        return [source(3, 'Искала', 'Земфира', 236)];
+      };
+      YandexImport.direct = () => true;
+      addTearDown(() => YandexImport.direct = () => false);
+      yandex(
+        (path, form) => {
+          'result': {
+            'title': 'Дорога',
+            'tracks': [
+              {'id': 10, 'track': ya('10', 'Группа крови', 'Кино', 287)},
+              // Yandex cannot play this one: it is looked for elsewhere.
+              {
+                'id': 20,
+                'track': {
+                  ...ya('20', 'Искала', 'Земфира', 236),
+                  'available': false,
+                },
+              },
+            ],
+          },
+        },
+      );
+      final list = await YandexImport.open(
+        YandexLink.parse('https://music.yandex.ru/users/me/playlists/3')!,
+      );
+      await YandexImport.findAll(
+        list.tracks,
+        changed: () {},
+        stopped: () => false,
+      );
+      final rows = list.tracks;
+      expect(rows.map((r) => r.state), [MatchState.found, MatchState.found]);
+      expect(rows[0].match!.endpoint, 'ya:10');
+      expect(audioInfo(rows[0].match!).provider, 'Яндекс Музыка');
+      expect(
+        rows[0].match!.art,
+        'https://avatars.yandex.net/get-music-content/10/400x400',
+      );
+      expect(rows[1].match!.endpoint, 'yt:v3');
+      expect(searched, hasLength(1));
+      expect(searched.single, contains('Земфира'));
+    },
+  );
+
   testWidgets('link → found tracks → Любимое', (t) async {
     final dir = await t.runAsync(
       () => Directory.systemTemp.createTemp('muse-ya'),
@@ -252,7 +303,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.text('Импорт своих треков'));
+    await t.tap(find.text('Своя музыка'));
     await t.pumpAndSettle();
     await t.tap(find.text('Из Яндекс Музыки'));
     await t.pumpAndSettle();

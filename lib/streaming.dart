@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'accounts.dart';
 import 'cover.dart';
 import 'data.dart';
 import 'store.dart';
@@ -27,6 +28,8 @@ AudioInfo audioInfo(Track t) {
         t.provider ??
         (e.startsWith('yt:')
             ? 'YouTube'
+            : e.startsWith('ya:')
+            ? 'Яндекс Музыка'
             : cloud
             ? 'SoundCloud'
             : null),
@@ -70,14 +73,28 @@ enum Source {
   all('Везде'),
   youtube('YouTube'),
   soundcloud('SoundCloud'),
+  yandex('Яндекс'),
   flac('FLAC');
 
   const Source(this.label);
   final String label;
 
-  static List<Source> get available => Streaming.youtubeEnabled
-      ? const [all, youtube, soundcloud]
-      : const [all, soundcloud];
+  /// Yandex Music is a source once the user signs in (personal build only).
+  static bool get yandexOn =>
+      Streaming.youtubeEnabled && Accounts.instance.connected(Service.yandex);
+
+  static List<Source> get available => [
+    all,
+    if (yandexOn) yandex,
+    if (Streaming.youtubeEnabled) youtube,
+    soundcloud,
+  ];
+
+  /// The sources that also have artists and albums to browse.
+  static List<Source> get catalogues => [
+    for (final s in available)
+      if (s == youtube || s == soundcloud) s,
+  ];
 }
 
 /// Free catalogue over the network: SoundCloud's public web API.
@@ -550,12 +567,16 @@ class Streaming {
       case Source.soundcloud:
         yield await soundcloudSearch(query);
         return;
+      case Source.yandex:
+        yield await Accounts.instance.yandexSearch(query);
+        return;
       case Source.flac:
       case Source.all:
         break;
     }
 
     final asks = [
+      if (Source.yandexOn) () => Accounts.instance.yandexSearch(query),
       // Without a proof-of-origin token YouTube serves only the first minute
       // of a track, so it is searched only in the personal build.
       if (youtubeEnabled) () => youtubeSearch(query),
@@ -863,7 +884,20 @@ class Streaming {
         return _resolve(other, quality);
       }
     }
-    // Resolve older library entries through the two active services only.
+    // Yandex's own audio when the account can have it; otherwise the same
+    // recording from another source, as for an older library entry.
+    if (e.startsWith('ya:') && Source.yandexOn) {
+      try {
+        final url = await Accounts.instance.yandexUrl(e.substring(3));
+        return (
+          url: url,
+          hls: false,
+          info: (provider: 'Яндекс Музыка', format: 'MP3'),
+        );
+      } catch (refused) {
+        debugPrint('muse: yandex refused, matching elsewhere: $refused');
+      }
+    }
     if (e.startsWith('ya:') ||
         e.startsWith('sp:') ||
         e.contains('audius.co/')) {

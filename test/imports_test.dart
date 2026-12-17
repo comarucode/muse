@@ -262,7 +262,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('Мои файлы'), findsNothing);
-    await t.tap(find.text('Импорт своих треков'));
+    await t.tap(find.text('Своя музыка'));
     await t.pumpAndSettle();
     expect(find.text('Звук из видео'), findsOneWidget);
     await t.tap(find.text('Аудиофайлы'));

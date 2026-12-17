@@ -132,6 +132,9 @@ class Accounts extends ChangeNotifier {
     return (jsonDecode(text) as Map)['result'];
   }
 
+  /// A Yandex catalogue row as a track that plays from Yandex.
+  static Track? yaTrack(Map o) => _yaTrack(o);
+
   static Track? _yaTrack(Map o) {
     final id = '${o['id'] ?? ''}';
     final title = '${o['title'] ?? ''}'.trim();
@@ -149,6 +152,21 @@ class Accounts extends ChangeNotifier {
       ((o['durationMs'] as num?)?.toInt() ?? 0) ~/ 1000,
       cover == null ? null : 'https://${cover.replaceAll('%%', '400x400')}',
       'ya:$id',
+    );
+  }
+
+  /// The signed-in account's name and whether it has Plus.
+  Future<({String name, bool plus})> yandexAccount() async {
+    final r = await _yaGet('/account/status') as Map;
+    final a = r['account'] as Map? ?? const {};
+    final name = [
+      a['displayName'],
+      a['fullName'],
+      a['login'],
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).firstOrNull;
+    return (
+      name: name ?? 'Яндекс',
+      plus: (r['plus'] as Map?)?['hasPlus'] == true,
     );
   }
 
@@ -193,6 +211,10 @@ class Accounts extends ChangeNotifier {
     int score(Map e) =>
         (e['preview'] == true ? 0 : 10000) + (e['bitrateInKbps'] as int? ?? 0);
     list.sort((a, b) => score(b).compareTo(score(a)));
+    // Half a minute of a song is worse than the whole song from elsewhere.
+    if (list.first['preview'] == true) {
+      throw const HttpException('only a preview');
+    }
     final xml = await _send('${list.first['downloadInfoUrl']}');
     String tag(String n) =>
         RegExp('<$n>([^<]*)</$n>').firstMatch(xml)!.group(1)!;

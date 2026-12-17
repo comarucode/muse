@@ -5,10 +5,9 @@ import 'package:flutter/services.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../theme.dart';
+import '../streaming.dart' show Source, audioInfo;
 import '../yandex_import.dart';
 import 'import_flow.dart';
-
-const _yandexYellow = Color(0xffffcc00);
 
 /// Opens the link import and reports where the tracks went.
 Future<void> startYandexImport(BuildContext context) async {
@@ -297,24 +296,18 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: _yandexYellow,
-          boxShadow: [
-            BoxShadow(
-              color: _yandexYellow.withValues(alpha: .35),
-              blurRadius: 24,
-            ),
-          ],
+          color: tone(0.098),
+          border: Border.all(color: hairline),
         ),
-        child: const Icon(
-          CupertinoIcons.music_note_2,
-          size: 28,
-          color: Color(0xff1a1a1a),
-        ),
+        child: MIcon(CupertinoIcons.link, size: 26, color: white),
       ),
       importHeading(
         'Из Яндекс Музыки',
-        'Вставьте ссылку на плейлист, альбом или трек. Muse найдёт '
-            'каждую песню в своих источниках',
+        Source.yandexOn
+            ? 'Вставьте ссылку на плейлист, альбом или трек. Песни '
+                  'возьмутся прямо из Яндекса'
+            : 'Вставьте ссылку на плейлист, альбом или трек. Muse найдёт '
+                  'каждую песню в своих источниках',
       ),
       Container(
         padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
@@ -385,15 +378,24 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
           CupertinoIcons.link,
           'В Яндекс Музыке: «Поделиться» → «Скопировать ссылку»',
         ),
-        (
-          CupertinoIcons.search,
-          'Каждый трек ищется по названию, артисту и длительности. '
-              'Похожие версии и каверы не подставляются',
-        ),
-        (
-          CupertinoIcons.lock,
-          'Закрытый плейлист откроется, если Яндекс подключён в настройках',
-        ),
+        if (Source.yandexOn)
+          (
+            CupertinoIcons.antenna_radiowaves_left_right,
+            'Яндекс подключён как источник — треки возьмутся прямо оттуда, '
+                'искать ничего не придётся',
+          )
+        else ...[
+          (
+            CupertinoIcons.search,
+            'Каждый трек ищется по названию, артисту и длительности. '
+                'Похожие версии и каверы не подставляются',
+          ),
+          (
+            CupertinoIcons.antenna_radiowaves_left_right,
+            'Подключите Яндекс в Настройках → Источники — треки будут играть '
+                'прямо из него, и закрытые плейлисты тоже откроются',
+          ),
+        ],
       ])
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -524,9 +526,7 @@ class _Row extends StatelessWidget {
     final Track? m = r.match;
     final missing = r.state == MatchState.missing;
     final off = missing || (m != null && !r.keep);
-    final source =
-        m?.provider ??
-        (m?.endpoint?.startsWith('yt:') == true ? 'YouTube' : 'SoundCloud');
+    final source = m == null ? '' : audioInfo(m).provider;
     final status = switch (r.state) {
       MatchState.waiting => Container(
         width: 8,

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../art.dart';
 import '../cover.dart';
 import '../data.dart';
+import '../downloads.dart' show Downloads;
 import '../player.dart';
 import '../imports.dart';
 import '../motion.dart';
@@ -30,126 +31,100 @@ String _volume(int bytes) {
   return mb >= 10 ? '${mb.round()} МБ' : '${mb.toStringAsFixed(1)} МБ';
 }
 
-/// The library banner that starts an import. While files are copied it
-/// shows how far along it is.
+/// The library banner that starts an import, drawn like the «Любимое»
+/// card under it: a bare outline, a small fan of covers and the accent
+/// button. While files are copied it shows how far along it is.
 class ImportBanner extends StatelessWidget {
   const ImportBanner({super.key});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Imports.instance,
+    listenable: Listenable.merge([Imports.instance, Downloads.instance]),
     builder: (context, _) {
       final im = Imports.instance;
-      final r = BorderRadius.circular(Skin.i.radius(26));
+      final own = im.busy ? const <Track>[] : im.tracks;
+      final String hint;
+      if (im.busy) {
+        hint = '${im.video ? 'Вырезаю звук' : 'Копирую'} · ${_progress(im)}';
+      } else if (own.isEmpty) {
+        hint = 'Файлы, видео или Яндекс';
+      } else {
+        hint = '${own.length} ${tracksWord(own.length)} · добавить ещё';
+      }
       return Semantics(
         button: true,
         label: 'Импорт своих треков',
+        value: hint,
         excludeSemantics: true,
         child: Pressable(
           depth: .03,
           onTap: im.busy ? () {} : () => chooseImport(context),
-          child: Container(
-            height: 92,
+          child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: r,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color.alphaBlend(accent.withValues(alpha: .26), ink),
-                  Color.alphaBlend(accent.withValues(alpha: .06), ink),
-                ],
-              ),
-              border: Border.all(
-                color: accent.withValues(alpha: .34),
-                width: .8,
-              ),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: shade(0.2)),
             ),
-            child: ClipRRect(
-              borderRadius: r,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _Waveform(accent.withValues(alpha: .13)),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
+            child: SizedBox(
+              height: 92,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 18, 0),
+                child: Row(
+                  children: [
+                    _BannerFan(own),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: accent.withValues(alpha: .45),
-                                  blurRadius: 20,
-                                ),
-                              ],
-                            ),
-                            child: im.busy
-                                ? Padding(
-                                    padding: const EdgeInsets.all(15),
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.4,
-                                      color: onAccent,
-                                      value: im.total == 0
-                                          ? null
-                                          : ((im.done + im.percent / 100) /
-                                                    im.total)
-                                                .clamp(0.0, 1.0),
-                                    ),
-                                  )
-                                : MIcon(
-                                    CupertinoIcons.music_note_2,
-                                    size: 24,
-                                    color: onAccent,
-                                  ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  im.busy
-                                      ? (im.video
-                                            ? 'Вырезаю звук'
-                                            : 'Копирую треки')
-                                      : 'Импорт своих треков',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: type(17, weight: 700, spacing: -.3),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  im.busy
-                                      ? _progress(im)
-                                      : 'Файлы, видео или Яндекс Музыка',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: type(13, color: dim),
-                                ),
-                              ],
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Своя музыка',
+                              style: type(20, weight: 700, spacing: -0.5),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          MIcon(
-                            CupertinoIcons.chevron_right,
-                            size: 16,
-                            color: dim,
+                          const SizedBox(height: 3),
+                          Text(
+                            hint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type(13, color: dim),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: accent,
+                        shape: Skin.i.buttonBorder(46),
+                      ),
+                      child: SizedBox.square(
+                        dimension: 46,
+                        child: im.busy
+                            ? Padding(
+                                padding: const EdgeInsets.all(13),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: onAccent,
+                                  value: im.total == 0
+                                      ? null
+                                      : ((im.done + im.percent / 100) /
+                                                im.total)
+                                            .clamp(0.0, 1.0),
+                                ),
+                              )
+                            : MIcon(
+                                CupertinoIcons.plus,
+                                size: 20,
+                                color: onAccent,
+                                keepColor: true,
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -159,37 +134,46 @@ class ImportBanner extends StatelessWidget {
   );
 }
 
-/// Soft bars on the right of the banner, like a quiet spectrum.
-class _Waveform extends CustomPainter {
-  const _Waveform(this.color);
-  final Color color;
+/// Three small covers turned in like the «Любимое» fan: the newest own
+/// tracks, or generated artwork while there are none.
+class _BannerFan extends StatelessWidget {
+  const _BannerFan(this.tracks);
+  final List<Track> tracks;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3.2;
-    const bars = 26;
-    final left = size.width * .58, right = size.width - 40;
-    final step = (right - left) / (bars - 1);
-    for (var i = 0; i < bars; i++) {
-      final t = i / (bars - 1);
-      final h =
-          size.height *
-          (.12 + .5 * pow(sin(t * pi), 1.4) * (.55 + .45 * sin(i * 1.9).abs()));
-      final x = left + i * step;
-      final fade = .35 + .65 * sin(t * pi);
-      canvas.drawLine(
-        Offset(x, size.height / 2 - h / 2),
-        Offset(x, size.height / 2 + h / 2),
-        paint..color = color.withValues(alpha: color.a * fade),
-      );
-    }
+  Widget build(BuildContext context) {
+    final fan = tracks.take(3).toList();
+    Widget cover(int i) => i < fan.length
+        ? Cover.track(fan[i], size: 50, radius: 11)
+        : Cover(
+            CoverStyle.values[(i * 3 + 1) % CoverStyle.values.length],
+            seed: 731 + i * 97,
+            size: 50,
+            radius: 11,
+          );
+    return SizedBox(
+      width: 80,
+      height: 64,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (var i = 2; i >= 0; i--)
+            Positioned(
+              left: i * 12.0,
+              top: 5 + i * 2.0,
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.002)
+                  ..rotateY(-0.35)
+                  ..rotateZ((i - 1) * 0.08),
+                child: cover(i),
+              ),
+            ),
+        ],
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_Waveform old) => old.color != color;
 }
 
 String _progress(Imports im) {
@@ -236,7 +220,7 @@ Future<void> chooseImport(BuildContext context) {
               2,
               CupertinoIcons.link,
               'Из Яндекс Музыки',
-              'Плейлист, альбом или трек по ссылке — найдётся в наших источниках',
+              'Плейлист, альбом или трек по ссылке',
             ),
           ])
             ImportOption(
@@ -255,32 +239,9 @@ Future<void> chooseImport(BuildContext context) {
                 height: 52,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(Skin.i.radius(16)),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: kind == 2
-                        ? const [Color(0xffffdb4d), Color(0xffffb300)]
-                        : [
-                            Color.alphaBlend(
-                              accent.withValues(alpha: kind == 1 ? .5 : .9),
-                              ink,
-                            ),
-                            Color.alphaBlend(
-                              accent.withValues(alpha: kind == 1 ? .18 : .45),
-                              ink,
-                            ),
-                          ],
-                  ),
+                  border: Border.all(color: shade(.16)),
                 ),
-                child: MIcon(
-                  icon,
-                  size: 23,
-                  color: switch (kind) {
-                    0 => onAccent,
-                    1 => white,
-                    _ => const Color(0xff1a1a1a),
-                  },
-                ),
+                child: MIcon(icon, size: 23, color: white),
               ),
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,29 +335,26 @@ List<Widget> importTargets(
 }) {
   final lists = Playlists.instance.all;
   final liked = PlayerScope.of(context).likedTracks.length;
-  Widget tile(IconData icon, {bool strong = false, Color? tint}) => Container(
-    width: 56,
-    height: 56,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(Skin.i.radius(16)),
-      gradient: strong || tint != null
-          ? LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                tint ?? accent,
-                Color.alphaBlend(ink.withValues(alpha: .35), tint ?? accent),
-              ],
-            )
-          : null,
-      border: strong || tint != null ? null : Border.all(color: shade(.16)),
-    ),
-    child: MIcon(
-      icon,
-      size: 23,
-      color: strong ? onAccent : (tint != null ? Colors.white : dim),
-    ),
-  );
+  Widget tile(IconData icon, {bool strong = false}) => strong
+      ? DecoratedBox(
+          decoration: ShapeDecoration(
+            color: accent,
+            shape: Skin.i.buttonBorder(56),
+          ),
+          child: SizedBox.square(
+            dimension: 56,
+            child: MIcon(icon, size: 23, color: onAccent, keepColor: true),
+          ),
+        )
+      : Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Skin.i.radius(16)),
+            border: Border.all(color: shade(.16)),
+          ),
+          child: MIcon(icon, size: 23, color: white),
+        );
   Widget text(String title, String hint) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -452,7 +410,7 @@ List<Widget> importTargets(
     ),
     option(
       targetLiked,
-      tile(CupertinoIcons.heart_fill, tint: const Color(0xffff4d6d)),
+      tile(CupertinoIcons.heart_fill),
       text('Любимое', 'Сейчас там $liked ${tracksWord(liked)}'),
     ),
     if (lists.isNotEmpty)
@@ -996,13 +954,6 @@ class ImportCoverFan extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Skin.i.radius(14)),
                     border: Border.all(color: ink, width: 2.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: .3),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(Skin.i.radius(12)),
@@ -1156,14 +1107,11 @@ class ImportButton extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         opacity: onTap == null ? .4 : 1,
         child: Container(
-          height: 56,
+          height: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: accent,
-            borderRadius: BorderRadius.circular(Skin.i.radius(28)),
-            boxShadow: [
-              BoxShadow(color: accent.withValues(alpha: .18), blurRadius: 26),
-            ],
+            borderRadius: BorderRadius.circular(Skin.i.radius(30)),
           ),
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
@@ -1179,7 +1127,12 @@ class ImportButton extends StatelessWidget {
                 : Text(
                     label,
                     key: ValueKey(label),
-                    style: type(16, weight: 700, color: onAccent),
+                    style: type(
+                      17,
+                      weight: 700,
+                      spacing: -.45,
+                      color: onAccent,
+                    ),
                   ),
           ),
         ),

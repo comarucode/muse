@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:muse/streaming.dart';
 import 'package:muse/orb.dart';
 import 'package:muse/screens/settings.dart';
 import 'package:muse/data.dart';
@@ -43,7 +44,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.byType(ListTile), findsNWidgets(4));
+    // «Источники» is there only where streaming is.
+    expect(
+      find.byType(ListTile),
+      findsNWidgets(Streaming.youtubeEnabled ? 5 : 4),
+    );
+    expect(
+      find.text('Источники'),
+      Streaming.youtubeEnabled ? findsOneWidget : findsNothing,
+    );
+    // Not signed in: Yandex is not offered as a source.
+    expect(Source.available, isNot(contains(Source.yandex)));
     await t.tap(find.text('О приложении'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 650));
