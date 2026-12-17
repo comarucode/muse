@@ -413,6 +413,17 @@ class Accounts extends ChangeNotifier {
     return (url: url, kbps: kbps);
   }
 
+  /// Whether [lyrics] is Yandex's notice that texts need Plus, sent in
+  /// place of the song's words: «Подключите подписку на Плюс…».
+  static bool paywall(String lyrics) {
+    final words = lyrics
+        .replaceAll(RegExp(r'\[[^\]]*\]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return words.length < 200 &&
+        RegExp(r'подписк|плюс|plus', caseSensitive: false).hasMatch(words);
+  }
+
   /// The words of a track, as LRC when Yandex has them in time, else as
   /// plain text; null when it has none. Signed like the Android client.
   Future<String?> yandexLyrics(String id) async {
@@ -434,6 +445,9 @@ class Accounts extends ChangeNotifier {
         final url = r?['downloadUrl'] as String?;
         if (url == null || url.isEmpty) continue;
         final text = await _send(url);
+        if (paywall(text)) {
+          throw const HttpException('Яндекс просит Плюс для текстов');
+        }
         if (text.trim().isNotEmpty) return text;
       } on HttpException catch (e) {
         if (!e.message.contains('404')) rethrow;

@@ -243,4 +243,20 @@ void main() {
     );
     expect(q['sign'], expected);
   });
+
+  test('the «need Plus» notice is not taken for the words', () async {
+    answers = {
+      '/tracks/42/lyrics': (_) => jsonEncode({
+        'result': {'downloadUrl': 'https://lyr/42.lrc'},
+      }),
+      'https://lyr/42.lrc': (_) =>
+          '[00:00.00]Подключите подписку на Плюс, чтобы видеть тексты песен\n'
+          '[00:05.00]',
+    };
+    await expectLater(
+      Accounts.instance.yandexLyrics('42'),
+      throwsA(predicate((e) => '$e'.contains('Плюс'))),
+    );
+    expect(Accounts.paywall('[00:12.00]Тёплое место, но улицы ждут'), false);
+  });
 }
