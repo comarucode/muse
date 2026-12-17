@@ -4,13 +4,17 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../art.dart';
 import '../cover.dart';
+import '../data.dart';
+import '../player.dart';
 import '../imports.dart';
 import '../motion.dart';
 import '../playlists.dart';
 import '../theme.dart';
 import 'actions.dart' show showMuseSheet;
 import 'library.dart' show Mosaic, openOwnPlaylist;
+import 'link_import.dart' show startYandexImport;
 
 String tracksWord(int n) {
   final ten = n % 10, hundred = n % 100;
@@ -127,7 +131,7 @@ class ImportBanner extends StatelessWidget {
                                 Text(
                                   im.busy
                                       ? _progress(im)
-                                      : 'Аудиофайлы или звук из видео',
+                                      : 'Файлы, видео или Яндекс Музыка',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: type(13, color: dim),
@@ -215,26 +219,36 @@ Future<void> chooseImport(BuildContext context) {
             style: type(13.5, color: dim),
           ),
           const SizedBox(height: 18),
-          for (final (video, icon, title, hint) in [
+          for (final (kind, icon, title, hint) in [
             (
-              false,
+              0,
               CupertinoIcons.music_note_2,
               'Аудиофайлы',
               'MP3, FLAC, M4A, OGG, Opus, WAV и другие',
             ),
             (
-              true,
+              1,
               CupertinoIcons.film,
               'Звук из видео',
               'MP4, MKV, WebM, MOV — Muse вырежет звуковую дорожку',
             ),
+            (
+              2,
+              CupertinoIcons.link,
+              'Из Яндекс Музыки',
+              'Плейлист, альбом или трек по ссылке — найдётся в наших источниках',
+            ),
           ])
-            _Option(
+            ImportOption(
               selected: false,
               radio: false,
               onTap: () {
                 Navigator.pop(sheet);
-                startImport(context, video: video);
+                if (kind == 2) {
+                  startYandexImport(context);
+                } else {
+                  startImport(context, video: kind == 1);
+                }
               },
               leading: Container(
                 width: 52,
@@ -244,19 +258,29 @@ Future<void> chooseImport(BuildContext context) {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      Color.alphaBlend(
-                        accent.withValues(alpha: video ? .5 : .9),
-                        ink,
-                      ),
-                      Color.alphaBlend(
-                        accent.withValues(alpha: video ? .18 : .45),
-                        ink,
-                      ),
-                    ],
+                    colors: kind == 2
+                        ? const [Color(0xffffdb4d), Color(0xffffb300)]
+                        : [
+                            Color.alphaBlend(
+                              accent.withValues(alpha: kind == 1 ? .5 : .9),
+                              ink,
+                            ),
+                            Color.alphaBlend(
+                              accent.withValues(alpha: kind == 1 ? .18 : .45),
+                              ink,
+                            ),
+                          ],
                   ),
                 ),
-                child: MIcon(icon, size: 23, color: video ? white : onAccent),
+                child: MIcon(
+                  icon,
+                  size: 23,
+                  color: switch (kind) {
+                    0 => onAccent,
+                    1 => white,
+                    _ => const Color(0xff1a1a1a),
+                  },
+                ),
               ),
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,7 +299,186 @@ Future<void> chooseImport(BuildContext context) {
 }
 
 /// What the import ended with, for the message under the library.
-typedef ImportResult = ({int count, int? playlist, String? name});
+typedef ImportResult = ({int count, int? playlist, String? name, bool liked});
+
+/// Where imported tracks go: a new playlist, Любимое, nowhere in
+/// particular, or the id of one of the listener's playlists.
+const targetNew = -1, targetNone = -2, targetLiked = -3;
+
+/// Files the tracks where [choice] says and reports where they went.
+ImportResult applyImportTarget(
+  BuildContext context,
+  int choice,
+  String newName,
+  List<Track> tracks,
+) {
+  int? id;
+  String? name;
+  var liked = false;
+  if (tracks.isNotEmpty) {
+    if (choice == targetLiked) {
+      final player = PlayerScope.of(context);
+      // Backwards, so the first track ends up on top like in the source.
+      for (final t in tracks.reversed) {
+        if (!player.isLiked(t)) player.like(t);
+      }
+      liked = true;
+    } else if (choice == targetNew) {
+      name = newName.trim();
+      id = Playlists.instance.create(name);
+    } else if (choice != targetNone) {
+      id = choice;
+      name = Playlists.instance.all.where((p) => p.id == id).firstOrNull?.name;
+    }
+    if (id != null) Playlists.instance.addAll(id, tracks);
+  }
+  return (
+    count: tracks.length,
+    playlist: id,
+    name: id == null ? null : name,
+    liked: liked,
+  );
+}
+
+/// The message after an import, and the playlist it filled, opened.
+void showImportResult(
+  BuildContext context,
+  ImportResult result, {
+  required String none,
+}) {
+  final added = 'Добавлено ${result.count} ${tracksWord(result.count)}';
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text(
+        result.liked
+            ? '$added в «Любимое»'
+            : result.name == null
+            ? '$added · $none'
+            : '$added в «${result.name}»',
+        style: type(14),
+      ),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: panel,
+    ),
+  );
+  if (result.playlist case final id?) openOwnPlaylist(context, id);
+}
+
+/// The choices for where imported tracks go, as option cards.
+List<Widget> importTargets(
+  BuildContext context, {
+  required int choice,
+  required ValueChanged<int> onChoose,
+  required TextEditingController listName,
+  String? none,
+}) {
+  final lists = Playlists.instance.all;
+  final liked = PlayerScope.of(context).likedTracks.length;
+  Widget tile(IconData icon, {bool strong = false, Color? tint}) => Container(
+    width: 56,
+    height: 56,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(Skin.i.radius(16)),
+      gradient: strong || tint != null
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                tint ?? accent,
+                Color.alphaBlend(ink.withValues(alpha: .35), tint ?? accent),
+              ],
+            )
+          : null,
+      border: strong || tint != null ? null : Border.all(color: shade(.16)),
+    ),
+    child: MIcon(
+      icon,
+      size: 23,
+      color: strong ? onAccent : (tint != null ? Colors.white : dim),
+    ),
+  );
+  Widget text(String title, String hint) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: type(16, weight: 650),
+      ),
+      const SizedBox(height: 2),
+      Text(hint, style: type(13, color: dim)),
+    ],
+  );
+  Widget option(int value, Widget leading, Widget body) => ImportOption(
+    selected: choice == value,
+    onTap: () {
+      Haptics.selectionClick();
+      onChoose(value);
+    },
+    leading: leading,
+    body: body,
+  );
+  return [
+    option(
+      targetNew,
+      tile(CupertinoIcons.plus, strong: true),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Новый плейлист', style: type(16, weight: 650)),
+          TextField(
+            controller: listName,
+            maxLength: 40,
+            style: type(14, color: dim),
+            cursorColor: accent,
+            onTap: () => onChoose(targetNew),
+            decoration: InputDecoration(
+              isDense: true,
+              counterText: '',
+              hintText: 'Название',
+              hintStyle: type(14, color: faint),
+              contentPadding: const EdgeInsets.symmetric(vertical: 5),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: shade(.1)),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: accent),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    option(
+      targetLiked,
+      tile(CupertinoIcons.heart_fill, tint: const Color(0xffff4d6d)),
+      text('Любимое', 'Сейчас там $liked ${tracksWord(liked)}'),
+    ),
+    if (lists.isNotEmpty)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(2, 16, 0, 12),
+        child: Text(
+          'Ваши плейлисты',
+          style: type(18, weight: 600, spacing: -.3),
+        ),
+      ),
+    for (final p in lists)
+      option(
+        p.id,
+        Mosaic(p.tracks, size: 56, radius: Skin.i.radius(16)),
+        text(p.name, '${p.tracks.length} ${tracksWord(p.tracks.length)}'),
+      ),
+    if (none != null) ...[
+      const SizedBox(height: 6),
+      option(
+        targetNone,
+        tile(CupertinoIcons.tray_arrow_down),
+        text('Без плейлиста', none),
+      ),
+    ],
+  ];
+}
 
 /// Picks files, lets the user look them over and file them into a
 /// playlist, then says what happened.
@@ -324,16 +527,26 @@ Future<void> startImport(BuildContext context, {bool video = false}) async {
     say('Не удалось сохранить файлы');
     return;
   }
-  final added = 'Добавлено ${result.count} ${tracksWord(result.count)}';
-  say(
-    result.name == null
-        ? '$added · они в «Скачанном»'
-        : '$added в «${result.name}»',
-  );
-  if (result.playlist case final id? when context.mounted) {
-    openOwnPlaylist(context, id);
+  if (context.mounted) {
+    showImportResult(context, result, none: 'они в «Скачанном»');
   }
 }
+
+Widget importHeading(String title, String subtitle, [String? note]) => Padding(
+  padding: const EdgeInsets.only(bottom: 18),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: type(32, weight: 800, spacing: -1)),
+      const SizedBox(height: 6),
+      Text(subtitle, style: type(14, color: dim)),
+      if (note != null) ...[
+        const SizedBox(height: 4),
+        Text(note, style: type(12.5, color: faint)),
+      ],
+    ],
+  ),
+);
 
 /// Two steps: look the files over, then choose where they go.
 class ImportScreen extends StatefulWidget {
@@ -344,11 +557,9 @@ class ImportScreen extends StatefulWidget {
   State<ImportScreen> createState() => _ImportScreenState();
 }
 
-const _newList = -1, _noList = -2;
-
 class _ImportScreenState extends State<ImportScreen> {
   int step = 0;
-  int choice = _newList;
+  int choice = targetNew;
   bool saving = false;
   late final titles = [
     for (final d in widget.batch.drafts) TextEditingController(text: d.title),
@@ -398,29 +609,14 @@ class _ImportScreenState extends State<ImportScreen> {
     FocusScope.of(context).unfocus();
     setState(() => saving = true);
     final tracks = await Imports.instance.commit(batch);
-    int? id;
-    String? name;
-    if (tracks.isNotEmpty && choice != _noList) {
-      if (choice == _newList) {
-        name = listName.text.trim().isEmpty
-            ? _suggestedName()
-            : listName.text.trim();
-        id = Playlists.instance.create(name);
-      } else {
-        id = choice;
-        name = Playlists.instance.all
-            .where((p) => p.id == id)
-            .firstOrNull
-            ?.name;
-      }
-      if (id != null) Playlists.instance.addAll(id, tracks);
-    }
     if (!mounted) return;
-    Navigator.pop<ImportResult>(context, (
-      count: tracks.length,
-      playlist: id,
-      name: id == null ? null : name,
-    ));
+    final result = applyImportTarget(
+      context,
+      choice,
+      listName.text.trim().isEmpty ? _suggestedName() : listName.text,
+      tracks,
+    );
+    Navigator.pop<ImportResult>(context, result);
   }
 
   Future<void> cover(ImportDraft d) async {
@@ -457,7 +653,7 @@ class _ImportScreenState extends State<ImportScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 8, 20, 0),
                 child: Row(
                   children: [
-                    _Round(
+                    ImportRound(
                       step == 0
                           ? CupertinoIcons.xmark
                           : CupertinoIcons.chevron_left,
@@ -508,7 +704,7 @@ class _ImportScreenState extends State<ImportScreen> {
                 decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: hairline, width: .5)),
                 ),
-                child: _MainButton(
+                child: ImportButton(
                   label: step == 0
                       ? (kept.isEmpty
                             ? 'Ничего не выбрано'
@@ -525,22 +721,6 @@ class _ImportScreenState extends State<ImportScreen> {
     );
   }
 
-  Widget _heading(String title, String subtitle, [String? note]) => Padding(
-    padding: const EdgeInsets.only(bottom: 18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: type(32, weight: 800, spacing: -1)),
-        const SizedBox(height: 6),
-        Text(subtitle, style: type(14, color: dim)),
-        if (note != null) ...[
-          const SizedBox(height: 4),
-          Text(note, style: type(12.5, color: faint)),
-        ],
-      ],
-    ),
-  );
-
   Widget _review() {
     final kept = batch.kept;
     final seconds = kept.fold<int>(0, (s, d) => s + d.seconds);
@@ -550,7 +730,7 @@ class _ImportScreenState extends State<ImportScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       children: [
-        _heading(
+        importHeading(
           'Новые треки',
           '${kept.length} ${tracksWord(kept.length)} · '
               '${(seconds / 60).round()} мин · ${_volume(bytes)}',
@@ -574,121 +754,25 @@ class _ImportScreenState extends State<ImportScreen> {
 
   Widget _target() {
     final kept = batch.kept;
-    final lists = Playlists.instance.all;
-    Widget option(int value, Widget leading, Widget body) => _Option(
-      selected: choice == value,
-      onTap: () {
-        Haptics.selectionClick();
-        setState(() => choice = value);
-      },
-      leading: leading,
-      body: body,
-    );
     return ListView(
       physics: const BouncingScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       children: [
-        _heading(
+        importHeading(
           'Куда добавить?',
-          '${kept.length} ${tracksWord(kept.length)} попадут в плейлист',
+          '${kept.length} ${tracksWord(kept.length)} из файлов',
         ),
-        _CoverFan(kept),
+        ImportCoverFan([
+          for (final d in kept) (cover: d.cover, style: d.style, seed: d.seed),
+        ]),
         const SizedBox(height: 22),
-        option(
-          _newList,
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Skin.i.radius(16)),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  accent,
-                  Color.alphaBlend(ink.withValues(alpha: .35), accent),
-                ],
-              ),
-            ),
-            child: MIcon(CupertinoIcons.plus, size: 24, color: onAccent),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Новый плейлист', style: type(16, weight: 650)),
-              TextField(
-                controller: listName,
-                maxLength: 40,
-                style: type(14, color: dim),
-                cursorColor: accent,
-                onTap: () => setState(() => choice = _newList),
-                decoration: InputDecoration(
-                  isDense: true,
-                  counterText: '',
-                  hintText: 'Название',
-                  hintStyle: type(14, color: faint),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 5),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: shade(.1)),
-                  ),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: accent),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (lists.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 16, 0, 12),
-            child: Text(
-              'Ваши плейлисты',
-              style: type(18, weight: 600, spacing: -.3),
-            ),
-          ),
-        for (final p in lists)
-          option(
-            p.id,
-            Mosaic(p.tracks, size: 56, radius: Skin.i.radius(16)),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  p.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type(16, weight: 650),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${p.tracks.length} ${tracksWord(p.tracks.length)}',
-                  style: type(13, color: dim),
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 6),
-        option(
-          _noList,
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Skin.i.radius(16)),
-              border: Border.all(color: shade(.16)),
-            ),
-            child: MIcon(CupertinoIcons.tray_arrow_down, size: 22, color: dim),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Без плейлиста', style: type(16, weight: 650)),
-              const SizedBox(height: 2),
-              Text('Треки будут в «Скачанном»', style: type(13, color: dim)),
-            ],
-          ),
+        ...importTargets(
+          context,
+          choice: choice,
+          onChoose: (v) => setState(() => choice = v),
+          listName: listName,
+          none: 'Треки будут в «Скачанном»',
         ),
       ],
     );
@@ -868,9 +952,31 @@ class _DraftCard extends StatelessWidget {
 }
 
 /// Up to five covers of the chosen files, overlapping like a fanned hand.
-class _CoverFan extends StatelessWidget {
-  const _CoverFan(this.drafts);
-  final List<ImportDraft> drafts;
+/// A cover to show while importing: a file path, a web address, or
+/// nothing, then drawn from [style] and [seed].
+typedef ImportCover = ({String? cover, CoverStyle style, int seed});
+
+/// A square cover for an import row.
+Widget importCover(ImportCover c, double side) {
+  final fallback = Cover(c.style, seed: c.seed, size: side, radius: 0);
+  final src = c.cover;
+  if (src == null) return fallback;
+  return Image(
+    image: src.startsWith('http')
+        ? CachedArt.of(src, side)
+        : ResizeImage(FileImage(File(src)), width: 240),
+    key: ValueKey(src),
+    width: side,
+    height: side,
+    fit: BoxFit.cover,
+    gaplessPlayback: true,
+    errorBuilder: (_, _, _) => fallback,
+  );
+}
+
+class ImportCoverFan extends StatelessWidget {
+  const ImportCoverFan(this.drafts, {super.key});
+  final List<ImportCover> drafts;
 
   @override
   Widget build(BuildContext context) {
@@ -900,28 +1006,14 @@ class _CoverFan extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(Skin.i.radius(12)),
-                    child: d.cover != null
-                        ? Image.file(
-                            File(d.cover!),
-                            width: side,
-                            height: side,
-                            fit: BoxFit.cover,
-                            cacheWidth: 160,
-                            errorBuilder: (_, _, _) => Cover(
-                              d.style,
-                              seed: d.seed,
-                              size: side,
-                              radius: 0,
-                            ),
-                          )
-                        : Cover(d.style, seed: d.seed, size: side, radius: 0),
+                    child: importCover(d, side),
                   ),
                 ),
               ),
             ),
           if (drafts.length > shown.length)
             Positioned(
-              left: shown.length * step + 14,
+              left: (shown.length - 1) * step + side + 10,
               top: 4,
               height: side,
               child: Center(
@@ -937,8 +1029,9 @@ class _CoverFan extends StatelessWidget {
   }
 }
 
-class _Option extends StatelessWidget {
-  const _Option({
+class ImportOption extends StatelessWidget {
+  const ImportOption({
+    super.key,
     required this.selected,
     required this.onTap,
     required this.leading,
@@ -1008,8 +1101,8 @@ class _Option extends StatelessWidget {
   );
 }
 
-class _Round extends StatelessWidget {
-  const _Round(this.icon, this.label, this.onTap);
+class ImportRound extends StatelessWidget {
+  const ImportRound(this.icon, this.label, this.onTap, {super.key});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -1039,8 +1132,9 @@ class _Round extends StatelessWidget {
   );
 }
 
-class _MainButton extends StatelessWidget {
-  const _MainButton({
+class ImportButton extends StatelessWidget {
+  const ImportButton({
+    super.key,
     required this.label,
     required this.onTap,
     this.busy = false,

@@ -112,6 +112,10 @@ class Accounts extends ChangeNotifier {
 
   static const _ya = 'https://api.music.yandex.net';
 
+  /// What Yandex Music is asked with: the user's token when they signed in,
+  /// so private playlists open too.
+  Map<String, String> get yandexHeaders => _yaHeaders;
+
   Map<String, String> get _yaHeaders => {
     if (_yandex != null) 'Authorization': 'OAuth $_yandex',
     'X-Yandex-Music-Client': 'YandexMusicAndroid/24023621',
