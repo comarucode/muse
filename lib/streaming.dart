@@ -867,7 +867,10 @@ class Streaming {
           return (
             url: url,
             hls: false,
-            info: (provider: 'Яндекс Музыка', format: 'MP3'),
+            info: (
+              provider: 'Яндекс Музыка',
+              format: url.contains('/get-aac/') ? 'AAC' : 'MP3',
+            ),
           );
         }
         return await _resolve(match, null, false);
@@ -939,7 +942,10 @@ class Streaming {
         return (
           url: url,
           hls: false,
-          info: (provider: 'Яндекс Музыка', format: 'MP3'),
+          info: (
+            provider: 'Яндекс Музыка',
+            format: url.contains('/get-aac/') ? 'AAC' : 'MP3',
+          ),
         );
       } catch (refused) {
         debugPrint('muse: yandex refused, matching elsewhere: $refused');

@@ -85,7 +85,24 @@ class Accounts extends ChangeNotifier {
   static final _client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 10);
 
+  /// Sends a request and returns the body; replaceable in tests.
+  @visibleForTesting
+  static Future<String> Function(
+    String url, {
+    Map<String, String> headers,
+    String? body,
+    String contentType,
+  })
+  send = _http;
+
   static Future<String> _send(
+    String url, {
+    Map<String, String> headers = const {},
+    String? body,
+    String contentType = 'application/json',
+  }) => send(url, headers: headers, body: body, contentType: contentType);
+
+  static Future<String> _http(
     String url, {
     Map<String, String> headers = const {},
     String? body,
@@ -103,7 +120,12 @@ class Accounts extends ChangeNotifier {
     final res = await req.close().timeout(const Duration(seconds: 15));
     final text = await res.transform(utf8.decoder).join();
     if (res.statusCode != 200) {
-      throw HttpException('HTTP ${res.statusCode}', uri: uri);
+      final said = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+      throw HttpException(
+        'HTTP ${res.statusCode}'
+        '${said.isEmpty ? '' : ' ${said.substring(0, said.length.clamp(0, 140))}'}',
+        uri: uri,
+      );
     }
     return text;
   }
@@ -206,30 +228,154 @@ class Accounts extends ChangeNotifier {
     return [for (final o in full as List) ?_yaTrack(o as Map)];
   }
 
-  /// The signed, short-lived address of a track's mp3. Without a Plus
-  /// subscription Yandex only offers a 30-second preview.
-  Future<String> yandexUrl(String id) async {
+  /// Why Yandex last refused a track, for the sources screen.
+  String? yandexProblem;
+
+  /// The signed, short-lived address of a track's audio. Without a Plus
+  /// subscription Yandex only offers a 30-second preview, which is refused:
+  /// the whole song from another service is better.
+  ///
+  /// Two ways in: `download-info`, whose `downloadInfoUrl` is exchanged for
+  /// a signed storage address (mp3 or aac), and the signed `get-file-info`
+  /// that the desktop client uses. The second is tried when the first fails.
+  Future<String> yandexUrl(String id, {void Function(String)? log}) async {
     if (_yandex == null) throw const HttpException('Яндекс не подключён');
-    final list = (await _yaGet('/tracks/$id/download-info') as List)
-        .cast<Map>()
-        .where((e) => e['codec'] == 'mp3')
-        .toList();
-    if (list.isEmpty) throw const HttpException('no mp3');
-    int score(Map e) =>
-        (e['preview'] == true ? 0 : 10000) + (e['bitrateInKbps'] as int? ?? 0);
-    list.sort((a, b) => score(b).compareTo(score(a)));
-    // Half a minute of a song is worse than the whole song from elsewhere.
-    if (list.first['preview'] == true) {
-      throw const HttpException('only a preview');
+    final track = id.split(':').first;
+    Object? first;
+    try {
+      final url = await _byDownloadInfo(track, log);
+      yandexProblem = null;
+      return url;
+    } catch (e) {
+      first = e;
+      log?.call('download-info: $e');
+      // No Plus: the other way would give the same half minute.
+      if ('$e'.contains('only a preview')) {
+        yandexProblem = 'без Плюса Яндекс даёт только 30 секунд';
+        rethrow;
+      }
     }
-    final xml = await _send('${list.first['downloadInfoUrl']}');
-    String tag(String n) =>
-        RegExp('<$n>([^<]*)</$n>').firstMatch(xml)!.group(1)!;
+    try {
+      final url = await _byFileInfo(track, log);
+      yandexProblem = null;
+      return url;
+    } catch (e) {
+      log?.call('get-file-info: $e');
+      yandexProblem = '$first; $e';
+      debugPrint('muse: yandex refused $id: $yandexProblem');
+      throw first;
+    }
+  }
+
+  Future<String> _byDownloadInfo(String id, void Function(String)? log) async {
+    final all = (await _yaGet('/tracks/$id/download-info') as List).cast<Map>();
+    log?.call(
+      'download-info: ${[for (final e in all) '${e['codec']} ${e['bitrateInKbps']}${e['preview'] == true ? ' превью' : ''}'].join(', ')}',
+    );
+    const codecs = ['mp3', 'aac', 'he-aac'];
+    final list = all.where((e) => codecs.contains(e['codec'])).toList();
+    if (list.isEmpty) throw const HttpException('no mp3 or aac');
+    int score(Map e) =>
+        (e['preview'] == true ? 0 : 100000) +
+        ((e['bitrateInKbps'] as num?)?.toInt() ?? 0) * 10 +
+        (e['codec'] == 'mp3' ? 1 : 0);
+    list.sort((a, b) => score(b).compareTo(score(a)));
+    final best = list.first;
+    // Half a minute of a song is worse than the whole song from elsewhere.
+    if (best['preview'] == true) throw const HttpException('only a preview');
+    final info = '${best['downloadInfoUrl']}';
+    String xml;
+    try {
+      xml = await _send(info);
+    } catch (e) {
+      // Some answers want to see who asks.
+      log?.call('downloadInfoUrl без токена: $e');
+      xml = await _send(info, headers: _yaHeaders);
+    }
+    String tag(String n) {
+      final m = RegExp('<$n>([^<]*)</$n>').firstMatch(xml);
+      if (m == null) throw HttpException('no <$n> in download info');
+      return m.group(1)!.trim();
+    }
+
     final path = tag('path');
     final sign = md5.convert(
       utf8.encode('XGRlBW9FXlekgbPrRHuSiA${path.substring(1)}${tag('s')}'),
     );
-    return 'https://${tag('host')}/get-mp3/$sign/${tag('ts')}$path';
+    final route = '${best['codec']}'.contains('aac') ? 'get-aac' : 'get-mp3';
+    return 'https://${tag('host')}/$route/$sign/${tag('ts')}$path';
+  }
+
+  /// The desktop client's way: a request signed with its key, answered
+  /// with a plain file address.
+  Future<String> _byFileInfo(String id, void Function(String)? log) async {
+    final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    const quality = 'nq', codecs = 'mp3,aac', transport = 'raw';
+    final signed = Hmac(sha256, utf8.encode('kzqU4XhfCaY6B6JTHODeq5')).convert(
+      utf8.encode('$ts$id$quality${codecs.replaceAll(',', '')}$transport'),
+    );
+    final sign = base64.encode(signed.bytes).replaceAll('=', '');
+    final text = await _send(
+      '$_ya/get-file-info?ts=$ts&trackId=$id&quality=$quality'
+      '&codecs=${Uri.encodeQueryComponent(codecs)}&transports=$transport'
+      '&sign=${Uri.encodeQueryComponent(sign)}',
+      headers: {
+        'Authorization': 'OAuth $_yandex',
+        'X-Yandex-Music-Client': 'YandexMusicDesktopAppWindows/5.95.0',
+        'Accept-Language': 'ru',
+      },
+    );
+    final info =
+        ((jsonDecode(text) as Map)['result'] as Map?)?['downloadInfo'] as Map?;
+    log?.call('get-file-info: ${info?['codec']} ${info?['transport']}');
+    final url = info?['url'] as String?;
+    if (info?['transport'] != 'raw' || url == null || url.isEmpty) {
+      throw const HttpException('no plain file');
+    }
+    return url;
+  }
+
+  /// Runs one well-known track through every step and says what happened,
+  /// so a listener can tell where Yandex refuses.
+  Future<List<String>> yandexCheck() async {
+    final out = <String>[];
+    void say(String s) => out.add(s);
+    try {
+      final a = await yandexAccount();
+      say('Аккаунт: ${a.name}${a.plus ? ' · Плюс' : ' · без Плюса'}');
+    } catch (e) {
+      say('Аккаунт: не отвечает ($e)');
+      return out;
+    }
+    final Track t;
+    try {
+      final found = await yandexSearch('Кино Группа крови');
+      if (found.isEmpty) {
+        say('Поиск: пусто');
+        return out;
+      }
+      t = found.first;
+      say('Поиск: ${t.artist} — ${t.title}');
+    } catch (e) {
+      say('Поиск: ошибка ($e)');
+      return out;
+    }
+    try {
+      final url = await yandexUrl(t.endpoint!.substring(3), log: say);
+      final req = await _client.getUrl(Uri.parse(url));
+      req.headers.set('Range', 'bytes=0-1');
+      req.headers.set('User-Agent', Streaming.userAgent);
+      final res = await req.close().timeout(const Duration(seconds: 15));
+      await res.drain<void>();
+      say(
+        res.statusCode < 300
+            ? 'Файл отдаётся (HTTP ${res.statusCode}) — Яндекс играет'
+            : 'Файл: HTTP ${res.statusCode}',
+      );
+    } catch (e) {
+      say('Звук: не получен ($e)');
+    }
+    return out;
   }
 
   // --------------------------------------------------------------- Spotify

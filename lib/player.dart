@@ -648,11 +648,16 @@ class Player extends ChangeNotifier {
       }
       _stableFrom = null;
       _activeAudio = source.info;
-      if (_tryOther && source.info.provider != null) {
-        _tell(
-          'Не заиграл в ${Streaming.sourceName(track) ?? 'источнике'} · '
-          'играет из ${source.info.provider}',
-        );
+      // SoundCloud names the uploader as the provider: compare services.
+      String? service(String? p) => p == null
+          ? null
+          : p == 'YouTube' || p == 'Яндекс Музыка'
+          ? p
+          : 'SoundCloud';
+      final own = Streaming.sourceName(track);
+      final from = local == null ? service(source.info.provider) : null;
+      if (from != null && own != null && from != own) {
+        _tell('Не заиграл в $own · играет из $from');
       }
       _loaded = track.id;
       for (final length in [_audio.duration, reported, local?.length]) {

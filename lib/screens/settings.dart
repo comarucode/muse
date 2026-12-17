@@ -315,6 +315,23 @@ class SourcesSettings extends StatefulWidget {
 class _SourcesSettingsState extends State<SourcesSettings> {
   ({String name, bool plus})? account;
   bool busy = false;
+  bool checking = false;
+  List<String>? report;
+
+  Future<void> _check() async {
+    if (checking) return;
+    Haptics.selectionClick();
+    setState(() {
+      checking = true;
+      report = null;
+    });
+    final lines = await Accounts.instance.yandexCheck();
+    if (!mounted) return;
+    setState(() {
+      checking = false;
+      report = lines;
+    });
+  }
 
   @override
   void initState() {
@@ -415,6 +432,40 @@ class _SourcesSettingsState extends State<SourcesSettings> {
                 onTap: _toggle,
               ),
               Divider(height: 1, color: hairline),
+              if (on) ...[
+                row(
+                  CupertinoIcons.waveform,
+                  'Проверить Яндекс',
+                  checking
+                      ? 'Пробую получить звук одного трека…'
+                      : Accounts.instance.yandexProblem == null
+                      ? 'Пройти все шаги на одном треке и показать, где отказ'
+                      : 'Последний отказ: ${Accounts.instance.yandexProblem}',
+                  trailing: checking
+                      ? SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: dim,
+                          ),
+                        )
+                      : MIcon(
+                          CupertinoIcons.chevron_right,
+                          size: 16,
+                          color: dim,
+                        ),
+                  onTap: _check,
+                ),
+                if (report case final lines?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+                    child: SelectableText(
+                      lines.join('\n'),
+                      style: type(13, color: dim, height: 1.45),
+                    ),
+                  ),
+                Divider(height: 1, color: hairline),
+              ],
               row(CupertinoIcons.play_rectangle, 'YouTube', 'Всегда включён'),
               Divider(height: 1, color: hairline),
               row(CupertinoIcons.cloud, 'SoundCloud', 'Всегда включён'),
