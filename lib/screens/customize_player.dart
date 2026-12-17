@@ -11,6 +11,7 @@ class _PlayerPage extends StatelessWidget {
     'shp': 'Режим ЩП',
     'silk': 'Сияние',
     'sleep': 'Таймер сна',
+    'output': 'Где играет',
     'more': 'Ещё',
   };
 
@@ -567,6 +568,7 @@ class _StripEditor extends StatelessWidget {
     'shp': CupertinoIcons.photo_on_rectangle,
     'silk': CupertinoIcons.sparkles,
     'sleep': CupertinoIcons.moon,
+    'output': CupertinoIcons.speaker_2,
     'more': CupertinoIcons.ellipsis,
   };
 

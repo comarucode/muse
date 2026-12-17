@@ -95,6 +95,13 @@ const appIcons = <AppIcon>[
     'Плеер',
     'nights_stay',
   ),
+  AppIcon(
+    'output',
+    CupertinoIcons.speaker_2,
+    'Где играет',
+    'Плеер',
+    'speaker_group',
+  ),
   AppIcon('more', CupertinoIcons.ellipsis, 'Ещё', 'Плеер', 'more_horiz'),
   AppIcon(
     'queue',
@@ -514,6 +521,7 @@ const _modern = <String, (String, String)>{
   'silk': ('sparkle', 'sparkles'),
   'sleep': ('moon', 'moon'),
   'sleep_on': ('moonStars', 'moonStar'),
+  'output': ('speakerHifi', 'speaker'),
   'more': ('dotsThree', 'ellipsis'),
   'queue': ('queue', 'listMusic'),
   'collapse': ('caretDown', 'chevronDown'),

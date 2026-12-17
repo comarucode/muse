@@ -28,7 +28,7 @@ public final class Rhythm {
         int bytes=track.write(buf,count,mode);
         if(bytes>0) try{
             Rhythm r=current;
-            if(r==null||r.owner.get()!=track) current=r=new Rhythm(track);
+            if(r==null||r.owner.get()!=track){ current=r=new Rhythm(track); Output.attach(track); }
             if(r.step>0&&(r.format==2||r.format==4)) r.consume(buf,pos,pos+bytes);
         }catch(RuntimeException ignored){}
         return bytes;

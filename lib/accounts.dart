@@ -10,32 +10,41 @@ import 'streaming.dart';
 
 enum Service {
   yandex('Яндекс Музыка'),
-  spotify('Spotify');
+  spotify('Spotify'),
+  vk('ВКонтакте');
 
   const Service(this.label);
   final String label;
 }
 
-/// The user's own Yandex Music and Spotify accounts. Personal build only.
+/// The user's own Yandex Music, Spotify and VK accounts. Personal build only.
 ///
-/// Yandex gives search, likes and audio. Spotify gives search and likes; its
-/// audio is DRM-protected, so a matching recording is found elsewhere.
+/// Yandex and VK give search, likes and audio. Spotify gives search and
+/// likes; its audio is DRM-protected, so a matching recording is found
+/// elsewhere.
 class Accounts extends ChangeNotifier {
   Accounts._();
   static final instance = Accounts._();
 
   String? _yandex;
+  String? _vk;
   String? _spotify;
   String _spotifyClient = '';
   DateTime _spotifyAt = DateTime(2000);
 
   bool connected(Service s) =>
-      (s == Service.yandex ? _yandex : _spotify) != null;
+      switch (s) {
+        Service.yandex => _yandex,
+        Service.spotify => _spotify,
+        Service.vk => _vk,
+      } !=
+      null;
 
   Future<void> load() async {
     final m = await Store.read('accounts');
     if (m is! Map) return;
     _yandex = m['yandex'] as String?;
+    _vk = m['vk'] as String?;
     _spotify = m['spotify'] as String?;
     _spotifyClient = '${m['spotifyClient'] ?? ''}';
     _spotifyAt = DateTime.fromMillisecondsSinceEpoch(
@@ -46,6 +55,7 @@ class Accounts extends ChangeNotifier {
 
   Future<void> _save() => Store.write('accounts', {
     'yandex': _yandex,
+    'vk': _vk,
     'spotify': _spotify,
     'spotifyClient': _spotifyClient,
     'spotifyAt': _spotifyAt.millisecondsSinceEpoch,
@@ -58,10 +68,14 @@ class Accounts extends ChangeNotifier {
       s.name,
     );
     if (r == null) return false;
-    if (s == Service.yandex) {
-      _yandex = r['token'];
-    } else {
-      _takeSpotify(r);
+    if (r['error'] case final e? when e.isNotEmpty) throw HttpException(e);
+    switch (s) {
+      case Service.yandex:
+        _yandex = r['token'];
+      case Service.vk:
+        _vk = r['token'];
+      case Service.spotify:
+        _takeSpotify(r);
     }
     await _save();
     notifyListeners();
@@ -71,6 +85,9 @@ class Accounts extends ChangeNotifier {
   Future<void> disconnect(Service s) async {
     if (s == Service.yandex) {
       _yandex = null;
+    } else if (s == Service.vk) {
+      _vk = null;
+      _vkUrls.clear();
     } else {
       _spotify = null;
       _spotifyClient = '';
@@ -235,7 +252,7 @@ class Accounts extends ChangeNotifier {
   /// subscription Yandex only offers a 30-second preview, which is refused:
   /// the whole song from another service is better.
   ///
-  /// Three ways in, as the RxPlayer project found them: `download-info`,
+  /// Three ways in, as the RxPlaya project found them: `download-info`,
   /// whose `downloadInfoUrl` is exchanged for a signed storage address, then
   /// the signed `get-file-info` of the desktop client, plain quality and
   /// lossless. Yandex sometimes answers a full-looking address with a
@@ -663,6 +680,319 @@ class Accounts extends ChangeNotifier {
     return out;
   }
 
-  Future<List<Track>> liked(Service s) =>
-      s == Service.yandex ? yandexLiked() : spotifyLiked();
+  Future<List<Track>> liked(Service s) => switch (s) {
+    Service.yandex => yandexLiked(),
+    Service.spotify => spotifyLiked(),
+    Service.vk => vkLiked(),
+  };
+
+  /// A Spotify playlist, album or track by its id, with the account's
+  /// token when there is one; otherwise, or when Spotify refuses (its own
+  /// editorial playlists), from the embeddable player page, which lists up
+  /// to a hundred tracks without signing in.
+  Future<({String title, String? cover, List<Track> tracks})> spotifyList(
+    String kind,
+    String id,
+  ) async {
+    if (connected(Service.spotify)) {
+      try {
+        return await _spotifyApiList(kind, id);
+      } catch (e) {
+        debugPrint('muse: spotify $kind $id by api: $e');
+      }
+    }
+    return spotifyEmbed(
+      await _send(
+        'https://open.spotify.com/embed/$kind/$id',
+        headers: {'User-Agent': Streaming.userAgent, 'Accept-Language': 'ru'},
+      ),
+    );
+  }
+
+  Future<({String title, String? cover, List<Track> tracks})> _spotifyApiList(
+    String kind,
+    String id,
+  ) async {
+    String? art(Object? images) => images is List && images.isNotEmpty
+        ? '${(images.first as Map)['url']}'
+        : null;
+    Track? row(Map o, {String? cover}) => _spTrack(
+      '${o['id'] ?? ''}',
+      '${o['name'] ?? ''}',
+      [
+        for (final a in o['artists'] as List? ?? const [])
+          '${(a as Map)['name']}',
+      ],
+      (o['duration_ms'] as num?)?.toInt() ?? 0,
+      art((o['album'] as Map?)?['images']) ?? cover,
+    );
+    if (kind == 'track') {
+      final o = jsonDecode(
+        await _spotifyCall('https://api.spotify.com/v1/tracks/$id'),
+      ) as Map;
+      final t = row(o);
+      return (title: t?.title ?? 'Трек', cover: t?.art, tracks: [?t]);
+    }
+    final head = jsonDecode(
+      await _spotifyCall('https://api.spotify.com/v1/${kind}s/$id'),
+    ) as Map;
+    final cover = art(head['images']);
+    final tracks = <Track>[];
+    Object? page = head['tracks'];
+    while (page is Map) {
+      for (final item
+          in (page['items'] as List? ?? const []).whereType<Map>()) {
+        final o = kind == 'playlist' ? item['track'] : item;
+        if (o is Map && o['type'] != 'episode') {
+          if (row(o, cover: cover) case final t?) tracks.add(t);
+        }
+      }
+      final next = page['next'];
+      if (next is! String || tracks.length >= 2000) break;
+      page = jsonDecode(await _spotifyCall(next));
+    }
+    return (title: '${head['name'] ?? ''}', cover: cover, tracks: tracks);
+  }
+
+  /// Tracks from the embeddable player's page data.
+  @visibleForTesting
+  static ({String title, String? cover, List<Track> tracks}) spotifyEmbed(
+    String html,
+  ) {
+    final m = RegExp(
+      r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
+      dotAll: true,
+    ).firstMatch(html);
+    if (m == null) throw const HttpException('Spotify: страница без данных');
+    final e =
+        (((jsonDecode(m[1]!) as Map)['props'] as Map)['pageProps']
+                as Map)['state']?['data']?['entity']
+            as Map?;
+    if (e == null) throw const HttpException('Spotify: ничего не нашлось');
+    final sources = (e['coverArt'] as Map?)?['sources'] as List?;
+    final cover = sources == null || sources.isEmpty
+        ? null
+        : '${(sources.first as Map)['url']}';
+    final list = e['trackList'] as List?;
+    final tracks = <Track>[];
+    if (list != null) {
+      for (final o in list.whereType<Map>()) {
+        if (o['entityType'] != null && o['entityType'] != 'track') continue;
+        final t = _spTrack(
+          '${o['uri'] ?? ''}'.split(':').last,
+          '${o['title'] ?? ''}',
+          '${o['subtitle'] ?? ''}'
+              .split(RegExp(r',\s*'))
+              .map((a) => a.replaceAll('\u00a0', ' ').trim())
+              .where((a) => a.isNotEmpty)
+              .toList(),
+          (o['duration'] as num?)?.toInt() ?? 0,
+          cover,
+        );
+        if (t != null) tracks.add(t);
+      }
+    } else if (e['type'] == 'track') {
+      final t = _spTrack(
+        '${e['id'] ?? ''}',
+        '${e['name'] ?? e['title'] ?? ''}',
+        [
+          for (final a in e['artists'] as List? ?? const [])
+            '${(a as Map)['name']}',
+        ],
+        (e['duration'] as num?)?.toInt() ?? 0,
+        cover,
+      );
+      if (t != null) tracks.add(t);
+    }
+    return (
+      title: '${e['name'] ?? e['title'] ?? ''}',
+      cover: cover,
+      tracks: tracks,
+    );
+  }
+
+  // -------------------------------------------------------------------- VK
+
+  /// The client the token belongs to (Kate Mobile) must be the one asking,
+  /// or VK answers audio requests with a placeholder.
+  static const _vkUa =
+      'KateMobileAndroid/56 lite-460 (Android 4.4.2; SDK 19; x86; '
+      'unknown Android SDK built for x86; en)';
+
+  Future<Object?> _vkCall(String method, Map<String, String> params) async {
+    if (_vk == null) throw const HttpException('ВК не подключён');
+    final text = await _send(
+      Uri.https('api.vk.com', '/method/$method', {
+        ...params,
+        'access_token': _vk!,
+        'v': '5.131',
+      }).toString(),
+      headers: {'User-Agent': _vkUa},
+    );
+    final m = jsonDecode(text) as Map;
+    if (m['error'] case final Map e) {
+      if (e['error_code'] == 5) {
+        // The token is gone: sign in again.
+        _vk = null;
+        await _save();
+        notifyListeners();
+      }
+      throw HttpException('ВК: ${e['error_msg'] ?? e['error_code']}');
+    }
+    return m['response'];
+  }
+
+  /// Recently seen addresses of VK tracks: they last about a day.
+  static final _vkUrls = <String, (String, DateTime)>{};
+
+  /// A VK audio row as a track that plays from VK.
+  @visibleForTesting
+  static Track? vkTrack(Map o) {
+    final id = o['id'], owner = o['owner_id'];
+    final title = '${o['title'] ?? ''}'.trim();
+    final artist = '${o['artist'] ?? ''}'.trim();
+    if (id == null || owner == null || title.isEmpty) return null;
+    // Blocked rows and the placeholder VK gives to clients it does not know.
+    if (o['content_restricted'] != null) return null;
+    if ('$artist $title'.toLowerCase().contains('доступно на vk.com')) {
+      return null;
+    }
+    final key = '${o['access_key'] ?? ''}';
+    final endpoint = 'vk:${owner}_$id${key.isEmpty ? '' : '_$key'}';
+    final url = '${o['url'] ?? ''}';
+    if (url.startsWith('https://')) _vkUrls[endpoint] = (url, DateTime.now());
+    final thumb = ((o['album'] as Map?)?['thumb'] as Map?) ?? const {};
+    final art = [
+      for (final k in ['photo_600', 'photo_1200', 'photo_300', 'photo_270'])
+        if (thumb[k] is String) thumb[k] as String,
+    ].firstOrNull;
+    return Streaming.make(
+      'vk${owner}_$id',
+      title,
+      artist.isEmpty ? 'ВКонтакте' : artist,
+      'ВК',
+      (o['duration'] as num?)?.toInt() ?? 0,
+      art,
+      endpoint,
+    );
+  }
+
+  static List<Track> _vkTracks(Object? r) => [
+    for (final o
+        in ((r is Map ? r['items'] : r) as List? ?? const []).whereType<Map>())
+      ?vkTrack(o),
+  ];
+
+  Future<List<Track>> vkSearch(String query) async => _vkTracks(
+    await _vkCall('audio.search', {
+      'q': query,
+      'count': '50',
+      'auto_complete': '1',
+      'sort': '2',
+    }),
+  );
+
+  /// «Моя музыка»: the account's own audio list.
+  Future<List<Track>> vkLiked() async {
+    final out = <Track>[];
+    for (var offset = 0; offset < 2000; offset += 200) {
+      final page = _vkTracks(
+        await _vkCall('audio.get', {'count': '200', 'offset': '$offset'}),
+      );
+      out.addAll(page);
+      if (page.length < 150) break;
+    }
+    return out;
+  }
+
+  /// A VK playlist or album by owner, id and access key.
+  Future<({String title, String? cover, List<Track> tracks})> vkPlaylist(
+    String owner,
+    String id,
+    String key,
+  ) async {
+    final head = await _vkCall('audio.getPlaylistById', {
+      'owner_id': owner,
+      'playlist_id': id,
+      if (key.isNotEmpty) 'access_key': key,
+    }) as Map?;
+    final out = <Track>[];
+    for (var offset = 0; offset < 3000; offset += 200) {
+      final page = _vkTracks(
+        await _vkCall('audio.get', {
+          'owner_id': owner,
+          'playlist_id': id,
+          if (key.isNotEmpty) 'access_key': key,
+          'count': '200',
+          'offset': '$offset',
+        }),
+      );
+      out.addAll(page);
+      if (page.length < 150) break;
+    }
+    final photo =
+        (head?['photo'] as Map?) ??
+        ((head?['thumbs'] as List?)?.whereType<Map>().firstOrNull);
+    return (
+      title: '${head?['title'] ?? 'Плейлист ВК'}',
+      cover: photo == null
+          ? null
+          : '${photo['photo_600'] ?? photo['photo_300'] ?? photo['photo_270'] ?? ''}',
+      tracks: out,
+    );
+  }
+
+  /// Checks an address with one byte; replaceable in tests.
+  @visibleForTesting
+  static Future<bool> Function(String url) vkReachable = _reachable;
+
+  static Future<bool> _reachable(String url) async {
+    try {
+      final req = await _client.getUrl(Uri.parse(url));
+      req.headers.set('Range', 'bytes=0-0');
+      final res = await req.close().timeout(const Duration(seconds: 6));
+      await res.drain<void>();
+      return res.statusCode == 200 || res.statusCode == 206;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The plain MP3 behind a VK HLS address, by the known layout of VK's
+  /// storage; null when the layout is not one of them.
+  @visibleForTesting
+  static String? vkMp3(String url) {
+    if (!url.contains('index.m3u8')) return null;
+    final audios = RegExp(
+      r'^(https://[^?]+?)/[^/]+?/audios/([^/]+)/index\.m3u8',
+    ).firstMatch(url);
+    if (audios != null) return '${audios[1]}/audios/${audios[2]}.mp3';
+    final p = RegExp(r'^(https://[^?]+?)/(p\d+)/[^/]+?/([^/]+)/index\.m3u8')
+        .firstMatch(url);
+    if (p != null) return '${p[1]}/${p[2]}/${p[3]}.mp3';
+    return null;
+  }
+
+  /// Where a VK track's audio is now: a plain MP3 when VK's storage has one
+  /// under the HLS address, else the HLS stream itself.
+  Future<({String url, bool hls})> vkUrl(String id) async {
+    final endpoint = 'vk:$id';
+    final known = _vkUrls[endpoint];
+    var url = known != null && DateTime.now().difference(known.$2).inHours < 3
+        ? known.$1
+        : null;
+    if (url == null) {
+      final r = await _vkCall('audio.getById', {'audios': id}) as List?;
+      final row = r?.whereType<Map>().firstOrNull;
+      url = '${row?['url'] ?? ''}';
+      if (!url.startsWith('https://')) {
+        throw const HttpException('ВК не отдаёт этот трек');
+      }
+      _vkUrls[endpoint] = (url, DateTime.now());
+    }
+    if (!url.contains('.m3u8')) return (url: url, hls: false);
+    final mp3 = vkMp3(url);
+    if (mp3 != null && await vkReachable(mp3)) return (url: mp3, hls: false);
+    return (url: url, hls: true);
+  }
 }

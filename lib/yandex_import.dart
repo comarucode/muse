@@ -9,23 +9,71 @@ import 'cover.dart' show CoverStyle;
 import 'data.dart';
 import 'streaming.dart';
 
-/// A link to Yandex Music, turned into the API path that lists its tracks.
+/// A link to Yandex Music, Spotify or VK, turned into what lists its
+/// tracks; or one of the account's own lists.
 class YandexLink {
-  const YandexLink._(this.path, this.kind);
+  const YandexLink._(this.path, this.kind, [this.service = Service.yandex]);
 
-  /// The API path, e.g. `/users/name/playlists/3`.
+  /// The account's own liked songs in [service].
+  const YandexLink.liked(this.service) : path = 'liked', kind = 'Мои треки';
+
+  /// For Yandex the API path, e.g. `/users/name/playlists/3`; for Spotify
+  /// `playlist/<id>`, `album/<id>` or `track/<id>`; for VK
+  /// `<owner>_<id>_<access key>`; `liked` for the account's own.
   final String path;
 
   /// Плейлист, альбом or трек: shown while loading.
   final String kind;
 
-  /// Finds a Yandex Music link anywhere in [text], as people paste a whole
-  /// share message. Playlists (both the old `/users/…/playlists/…` and the
-  /// newer `/playlists/<uuid>` form), albums and single tracks are taken.
+  /// Whose link it is.
+  final Service service;
+
+  /// The service as the listener knows it.
+  String get from => switch (service) {
+    Service.yandex => 'Яндекс Музыка',
+    Service.spotify => 'Spotify',
+    Service.vk => 'ВК Музыка',
+  };
+
+  /// Finds a Yandex Music, Spotify or VK link anywhere in [text], as people
+  /// paste a whole share message. Playlists (for Yandex both the old
+  /// `/users/…/playlists/…` and the newer `/playlists/<uuid>` form), albums
+  /// and single tracks are taken.
   static YandexLink? parse(String text) {
+    if (RegExp(r'spotify:(playlist|album|track):([A-Za-z0-9]+)')
+            .firstMatch(text)
+        case final m?) {
+      return YandexLink._(
+        '${m[1]}/${m[2]}',
+        _spotifyKind(m[1]!),
+        Service.spotify,
+      );
+    }
     for (final m in RegExp(r'https?://[^\s<>"]+').allMatches(text)) {
       final uri = Uri.tryParse(m.group(0)!);
-      if (uri == null || !uri.host.toLowerCase().startsWith('music.yandex.')) {
+      if (uri == null) continue;
+      final host = uri.host.toLowerCase();
+      if (host == 'open.spotify.com' || host == 'play.spotify.com') {
+        final s = [
+          for (final p in uri.pathSegments)
+            if (p.isNotEmpty && !p.startsWith('intl-') && p != 'embed') p,
+        ];
+        for (var i = 0; i + 1 < s.length; i++) {
+          if (const {'playlist', 'album', 'track'}.contains(s[i])) {
+            return YandexLink._(
+              '${s[i]}/${s[i + 1]}',
+              _spotifyKind(s[i]),
+              Service.spotify,
+            );
+          }
+        }
+        continue;
+      }
+      if (host == 'vk.com' || host == 'm.vk.com' || host == 'vk.ru') {
+        if (_vk(uri) case final link?) return link;
+        continue;
+      }
+      if (!host.startsWith('music.yandex.')) {
         continue;
       }
       final s = [
@@ -61,6 +109,37 @@ class YandexLink {
     }
     return null;
   }
+}
+
+String _spotifyKind(String kind) => switch (kind) {
+  'album' => 'Альбом',
+  'track' => 'Трек',
+  _ => 'Плейлист',
+};
+
+/// VK writes playlists as `-147845620_2914_8a8b9c`, inside paths such as
+/// `/music/playlist/…`, `/music/album/…` or a `z=audio_playlist…/key` query.
+YandexLink? _vk(Uri uri) {
+  final text = Uri.decodeFull(uri.toString());
+  final m = RegExp(
+    r'(?:audio_playlist|music/playlist/|music/album/)(-?\d+)_(\d+)(?:[_/%]+([0-9a-f]+))?',
+  ).firstMatch(text);
+  if (m == null) {
+    final key = uri.queryParameters['access_hash'];
+    final act = RegExp(r'audio_playlist(-?\d+)_(\d+)').firstMatch(text);
+    if (act == null) return null;
+    return YandexLink._(
+      '${act[1]}_${act[2]}_${key ?? ''}',
+      'Плейлист',
+      Service.vk,
+    );
+  }
+  final key = m[3] ?? uri.queryParameters['access_hash'] ?? '';
+  return YandexLink._(
+    '${m[1]}_${m[2]}_$key',
+    text.contains('music/album/') ? 'Альбом' : 'Плейлист',
+    Service.vk,
+  );
 }
 
 /// How far finding one row in Muse's sources has come.
@@ -150,8 +229,62 @@ class YandexImport {
     return json['result'];
   }
 
-  /// Everything the link holds, in Yandex's order.
+  /// A Spotify or VK track as a row: VK's plays as it is.
+  static ExternalTrack _row(Track t, Service from) => ExternalTrack(
+    id: t.endpoint ?? '${t.id}',
+    title: t.title,
+    artist: t.artist,
+    seconds: t.seconds,
+    cover: t.art,
+    direct: from == Service.spotify ? null : t,
+  );
+
+  /// Lists from Spotify and VK, and the account's own liked songs.
+  static Future<YandexList> _openOther(YandexLink link) async {
+    final a = Accounts.instance;
+    final ({String title, String? cover, List<Track> tracks}) got;
+    if (link.path == 'liked') {
+      final tracks = await a.liked(link.service);
+      got = (
+        title: switch (link.service) {
+          Service.yandex => 'Мне нравится',
+          Service.spotify => 'Любимые треки',
+          Service.vk => 'Моя музыка',
+        },
+        cover: tracks.firstOrNull?.art,
+        tracks: tracks,
+      );
+    } else if (link.service == Service.spotify) {
+      final [kind, id] = link.path.split('/');
+      got = await a.spotifyList(kind, id);
+    } else {
+      if (!a.connected(Service.vk)) throw const YandexError(-2);
+      final parts = link.path.split('_');
+      got = await a.vkPlaylist(
+        parts[0],
+        parts[1],
+        parts.length > 2 ? parts[2] : '',
+      );
+    }
+    if (got.tracks.isEmpty) throw const YandexError(-1);
+    return (
+      title: got.title.trim().isEmpty ? link.kind : got.title.trim(),
+      cover: got.cover ?? got.tracks.first.art,
+      tracks: [for (final t in got.tracks) _row(t, link.service)],
+    );
+  }
+
+  /// Everything the link holds, in the service's order.
   static Future<YandexList> open(YandexLink link) async {
+    if (link.service != Service.yandex || link.path == 'liked') {
+      try {
+        return await _openOther(link);
+      } on YandexError {
+        rethrow;
+      } on HttpException catch (e) {
+        throw YandexError(-3, e.message);
+      }
+    }
     final result = await _get(link.path);
     final rows = <ExternalTrack>[];
     String title = link.kind;
@@ -284,6 +417,10 @@ class YandexImport {
   @visibleForTesting
   static bool Function() direct = () => Source.yandexOn;
 
+  /// Whether a row's own track plays where it came from.
+  static bool _plays(Track t) =>
+      (t.endpoint ?? '').startsWith('vk:') ? Source.vkOn : direct();
+
   /// Finds every row, four at a time, calling [changed] as each settles.
   /// With Yandex as a source, its own tracks are taken as they are and
   /// only the ones it cannot play are searched for elsewhere.
@@ -293,9 +430,9 @@ class YandexImport {
     required VoidCallback changed,
     required bool Function() stopped,
   }) async {
-    if (direct()) {
+    {
       for (final r in rows) {
-        if (r.direct case final t?) {
+        if (r.direct case final t? when _plays(t)) {
           r.match = t;
           r.state = MatchState.found;
         }
@@ -329,10 +466,17 @@ class YandexImport {
 
 /// Why a link did not open, in words.
 class YandexError implements Exception {
-  const YandexError(this.status);
+  const YandexError(this.status, [this.said]);
   final int status;
 
+  /// The service's own words, when it gave some.
+  final String? said;
+
   String get message => switch (status) {
+    -2 =>
+      'Войдите в ВК в Настройках → Источники: без этого он не '
+          'показывает плейлисты',
+    -3 => said ?? 'Сервис не ответил',
     451 =>
       'Яндекс Музыка не открывается из этой страны. '
           'Включите российский IP или VPN и попробуйте ещё раз',

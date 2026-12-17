@@ -18,13 +18,19 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
 /*
- * Sign-in to the user's own Yandex Music / Spotify accounts (personal build
- * only). The password is typed into the provider's own page; the app keeps
- * just the resulting token. Same approach as rx-playa.
+ * Sign-in to the user's own Yandex Music / Spotify / VK accounts (personal
+ * build only). The password is typed into the provider's own page; the app
+ * keeps just the resulting token. Same approach as RxPlaya.
  */
 
 private const val YANDEX_LOGIN =
     "https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d"
+// VK ID will not give a third-party app the audio permission; the implicit
+// web flow of a client that holds it does, as the open-source players use.
+private const val VK_LOGIN =
+    "https://oauth.vk.com/authorize?client_id=2685278&scope=audio,offline" +
+        "&redirect_uri=https%3A%2F%2Foauth.vk.com%2Fblank.html&display=mobile" +
+        "&response_type=token&revoke=1"
 private const val SPOTIFY_LOGIN =
     "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
 private const val DESKTOP_UA =
@@ -75,7 +81,9 @@ class LoginActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val spotify = intent.getStringExtra("provider") == "spotify"
+        val provider = intent.getStringExtra("provider")
+        val spotify = provider == "spotify"
+        val vk = provider == "vk"
         val view = WebView(this)
         web = view
         view.settings.javaScriptEnabled = true
@@ -102,6 +110,18 @@ class LoginActivity : Activity() {
                         view.settings.userAgentString = DESKTOP_UA
                         view.loadUrl("https://open.spotify.com/")
                     }
+                } else if (vk) {
+                    if (uri.host != "oauth.vk.com" || uri.path != "/blank.html") return
+                    val fragment = uri.encodedFragment ?: return
+                    val params = fragment.split('&').associate {
+                        it.substringBefore('=') to Uri.decode(it.substringAfter('=', ""))
+                    }
+                    val token = params["access_token"]
+                    if (!token.isNullOrBlank()) {
+                        finishWith(mapOf("token" to token, "user" to (params["user_id"] ?: "")))
+                    } else if (params.containsKey("error")) {
+                        finishWith(mapOf("error" to (params["error_description"] ?: params["error"] ?: "")))
+                    }
                 } else {
                     if (uri.host !in setOf("oauth.yandex.ru", "oauth.yandex.com", "music.yandex.ru")) return
                     val token = (uri.encodedFragment ?: "").split('&')
@@ -127,7 +147,7 @@ class LoginActivity : Activity() {
         }
         setContentView(view)
         view.fitsSystemWindows = true
-        view.loadUrl(if (spotify) SPOTIFY_LOGIN else YANDEX_LOGIN)
+        view.loadUrl(if (spotify) SPOTIFY_LOGIN else if (vk) VK_LOGIN else YANDEX_LOGIN)
     }
 
     private fun finishWith(result: Map<String, String>) {
@@ -213,6 +233,8 @@ class AccountsChannel(private val activity: Activity, messenger: BinaryMessenger
         val cookies = CookieManager.getInstance()
         val domains = if (provider == "spotify") {
             listOf("spotify.com", "accounts.spotify.com", "open.spotify.com")
+        } else if (provider == "vk") {
+            listOf("vk.com", "oauth.vk.com", "login.vk.com", "id.vk.com", "m.vk.com")
         } else {
             listOf("yandex.ru", "oauth.yandex.ru", "passport.yandex.ru", "music.yandex.ru")
         }

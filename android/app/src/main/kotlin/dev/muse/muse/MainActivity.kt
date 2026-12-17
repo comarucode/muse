@@ -23,6 +23,7 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Comes from src/personal or src/store, chosen in build.gradle.kts.
         registerServices(this, flutterEngine.dartExecutor.binaryMessenger)
+        Output.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         val share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muse/share")
         share
             .setMethodCallHandler { call, result ->

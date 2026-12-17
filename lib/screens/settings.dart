@@ -175,6 +175,8 @@ class SettingsScreen extends StatelessWidget {
                 builder: (_, _) => Text(
                   [
                     if (Source.yandexOn) 'Яндекс',
+                    if (Source.vkOn) 'ВК',
+                    if (Source.spotifyOn) 'Spotify',
                     'YouTube',
                     'SoundCloud',
                   ].join(', '),
@@ -291,7 +293,7 @@ class _About extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text('спасибо,', style: type(15, color: dim)),
-                        _Credit('RxPlayer', _Link.repository),
+                        _Credit('RxPlaya', _Link.repository),
                         Text('и', style: type(15, color: dim)),
                         _Credit('Liner', _Link.liner),
                       ],
@@ -320,20 +322,20 @@ class _Borrowed extends StatelessWidget {
     (
       'Яндекс Музыка как источник',
       'Вход, подписанные запросы к звуку и тексту, импорт плейлистов. '
-          'Подсмотрено у RxPlayer',
+          'Подсмотрено у RxPlaya',
     ),
     (
       'Тексты по словам',
       'Разметка Apple Music из BetterLyrics и LyricsPlus, слова LRCLIB и '
-          'Unison. Набор источников — как в RxPlayer',
+          'Unison. Набор источников — как в RxPlaya',
     ),
-    ('Сдвиг текста', 'Поправка для каждой песни. Идея RxPlayer'),
+    ('Сдвиг текста', 'Поправка для каждой песни. Идея RxPlaya'),
     (
       'Тексты песен',
       'LRCLIB, BetterLyrics, LyricsPlus (YouLy+), Unison и Яндекс Музыка',
     ),
     ('Музыка', 'YouTube Music, SoundCloud, Яндекс Музыка и Internet Archive'),
-    ('Источники музыки', 'Подход к ним — от RxPlayer и Liner'),
+    ('Источники музыки', 'Подход к ним — от RxPlaya и Liner'),
   ];
 
   @override
@@ -408,6 +410,7 @@ class SourcesSettings extends StatefulWidget {
 class _SourcesSettingsState extends State<SourcesSettings> {
   ({String name, bool plus})? account;
   bool busy = false;
+  Service? signing;
   bool checking = false;
   List<String>? report;
 
@@ -467,6 +470,29 @@ class _SourcesSettingsState extends State<SourcesSettings> {
     if (!mounted) return;
     setState(() => busy = false);
     await _refresh();
+  }
+
+  /// Signs in to or out of VK or Spotify.
+  Future<void> _flip(Service s) async {
+    if (signing != null) return;
+    Haptics.selectionClick();
+    final accounts = Accounts.instance;
+    setState(() => signing = s);
+    try {
+      if (accounts.connected(s)) {
+        await accounts.disconnect(s);
+      } else {
+        await accounts.connect(s);
+      }
+    } catch (e) {
+      debugPrint('muse: ${s.name} sign-in: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось войти в ${s.label}')),
+        );
+      }
+    }
+    if (mounted) setState(() => signing = null);
   }
 
   @override
@@ -559,6 +585,47 @@ class _SourcesSettingsState extends State<SourcesSettings> {
                   ),
                 Divider(height: 1, color: hairline),
               ],
+              for (final (s, icon, off, on) in [
+                (
+                  Service.vk,
+                  CupertinoIcons.music_albums,
+                  'Поиск, «Моя музыка», плейлисты и звук прямо из ВК',
+                  'Подключено · треки играют прямо из ВК',
+                ),
+                (
+                  Service.spotify,
+                  CupertinoIcons.circle_grid_hex,
+                  'Поиск по каталогу и импорт. Звук Spotify закрыт, '
+                      'песни найдутся в других источниках',
+                  'Подключено · каталог и «Любимые треки»',
+                ),
+              ]) ...[
+                row(
+                  icon,
+                  s == Service.vk ? 'ВК Музыка' : s.label,
+                  Accounts.instance.connected(s) ? on : off,
+                  trailing: signing == s
+                      ? SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: dim,
+                          ),
+                        )
+                      : Text(
+                          Accounts.instance.connected(s) ? 'Выйти' : 'Войти',
+                          style: type(
+                            15,
+                            weight: 650,
+                            color: Accounts.instance.connected(s)
+                                ? dim
+                                : white,
+                          ),
+                        ),
+                  onTap: () => _flip(s),
+                ),
+                Divider(height: 1, color: hairline),
+              ],
               row(CupertinoIcons.play_rectangle, 'YouTube', 'Всегда включён'),
               Divider(height: 1, color: hairline),
               row(CupertinoIcons.cloud, 'SoundCloud', 'Всегда включён'),
@@ -566,10 +633,12 @@ class _SourcesSettingsState extends State<SourcesSettings> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
                 child: Text(
-                  'Когда Яндекс подключён, поиск сначала показывает его '
-                  'треки, а импорт по ссылке берёт треки прямо из него. '
-                  'Если Яндекс не отдаёт песню целиком, она играет из '
-                  'другого источника.',
+                  'Подключённые Яндекс и ВК ищутся вместе со всеми и играют '
+                  'свой звук; импорт по ссылке берёт треки прямо из них. '
+                  'Spotify даёт каталог и импорт, а сами песни Muse находит '
+                  'в других источниках. Если сервис не отдаёт песню целиком, '
+                  'она играет из другого. Пароль вводится на странице '
+                  'самого сервиса, Muse хранит только ключ входа.',
                   style: type(13, color: faint),
                 ),
               ),

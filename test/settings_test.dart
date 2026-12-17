@@ -66,9 +66,9 @@ void main() {
     await t.tap(card);
     await t.pump();
     expect(calls, ['comaruChannel']);
-    await t.ensureVisible(find.text('RxPlayer'));
+    await t.ensureVisible(find.text('RxPlaya'));
     await t.pump();
-    await t.tap(find.text('RxPlayer'));
+    await t.tap(find.text('RxPlaya'));
     await t.pump();
     expect(find.text('за источники музыки'), findsOneWidget);
     await t.tap(find.text('Liner'));

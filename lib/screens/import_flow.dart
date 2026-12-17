@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../accounts.dart' show Accounts, Service;
 import '../art.dart';
 import '../cover.dart';
 import '../data.dart';
@@ -12,6 +13,7 @@ import '../player.dart';
 import '../imports.dart';
 import '../motion.dart';
 import '../playlists.dart';
+import '../streaming.dart' show Streaming;
 import '../theme.dart';
 import 'actions.dart' show showMuseSheet;
 import 'library.dart' show Mosaic, openOwnPlaylist;
@@ -219,17 +221,33 @@ Future<void> chooseImport(BuildContext context) {
             (
               2,
               CupertinoIcons.link,
-              'Из Яндекс Музыки',
-              'Плейлист, альбом или трек по ссылке',
+              'По ссылке',
+              'Плейлист, альбом или трек из Яндекса, Spotify или ВК',
             ),
+            for (final (i, service, title) in [
+              (3, Service.yandex, 'Мне нравится из Яндекса'),
+              (4, Service.vk, 'Моя музыка из ВК'),
+              (5, Service.spotify, 'Любимые треки из Spotify'),
+            ])
+              if (Streaming.youtubeEnabled &&
+                  Accounts.instance.connected(service))
+                (i, CupertinoIcons.heart, title, 'Вся ваша коллекция в Muse'),
           ])
             ImportOption(
               selected: false,
               radio: false,
               onTap: () {
                 Navigator.pop(sheet);
-                if (kind == 2) {
-                  startYandexImport(context);
+                if (kind >= 2) {
+                  startYandexImport(
+                    context,
+                    liked: switch (kind) {
+                      3 => Service.yandex,
+                      4 => Service.vk,
+                      5 => Service.spotify,
+                      _ => null,
+                    },
+                  );
                 } else {
                   startImport(context, video: kind == 1);
                 }

@@ -28,9 +28,10 @@ void main() {
         'Режим ЩП',
         'Сияние',
         'Таймер сна',
+        'Где играет',
         'Ещё',
       ].indexed) {
-        final axis = 24 + (width - 48) / 5 * (i + .5);
+        final axis = 24 + (width - 48) / 6 * (i + .5);
         expect(t.getCenter(find.bySemanticsLabel(label)).dx, closeTo(axis, .1));
       }
       expect(find.bySemanticsLabel('Звук'), findsNothing);

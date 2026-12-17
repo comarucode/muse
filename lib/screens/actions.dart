@@ -17,12 +17,14 @@ import '../cover.dart';
 import '../data.dart';
 import '../lyrics.dart';
 import '../motion.dart';
+import '../output.dart';
 import '../player.dart';
 import '../playlists.dart';
 import '../sound.dart';
 import '../streaming.dart';
 import '../theme.dart';
 import 'library.dart';
+import 'output_sheet.dart' show outputIcon, showOutputSheet;
 
 /// What can be done with a track: opened by holding a finger on it.
 Future<void> showTrackActions(BuildContext context, Track track) {
@@ -1204,6 +1206,68 @@ class _TrackSheetState extends State<_TrackSheet> {
                           size: 15,
                         ),
                       ],
+                    ),
+                  ),
+                ),
+              if (player.current.id == track.id)
+                Pressable(
+                  onTap: () {
+                    final root = Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    ).context;
+                    Navigator.pop(context);
+                    unawaited(showOutputSheet(root));
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 13,
+                    ),
+                    child: ListenableBuilder(
+                      listenable: AudioOutput.instance,
+                      builder: (_, _) {
+                        final now = AudioOutput.instance.current;
+                        return Row(
+                          children: [
+                            MIcon(outputIcon(now), color: dim, size: 21),
+                            const SizedBox(width: 17),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Где играет',
+                                    style: type(16, weight: 550),
+                                  ),
+                                  Text(
+                                    'Телефон, наушники, Bluetooth',
+                                    style: type(12, color: dim),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (now != null)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 120,
+                                ),
+                                child: Text(
+                                  now.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type(14, weight: 650),
+                                ),
+                              ),
+                            const SizedBox(width: 8),
+                            MIcon(
+                              CupertinoIcons.chevron_right,
+                              color: dim,
+                              size: 15,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),

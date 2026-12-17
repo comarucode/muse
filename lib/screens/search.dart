@@ -271,6 +271,10 @@ class _SearchScreenState extends State<SearchScreen> {
           ? Source.youtube
           : (t.endpoint?.startsWith('ya:') ?? false)
           ? Source.yandex
+          : (t.endpoint?.startsWith('vk:') ?? false)
+          ? Source.vk
+          : (t.endpoint?.startsWith('sp:') ?? false)
+          ? Source.spotify
           : Source.soundcloud;
       return (_source == Source.all || _source == provider) &&
           '${t.title} ${t.artist} ${t.genre}'.toLowerCase().contains(q);

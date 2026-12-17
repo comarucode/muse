@@ -82,7 +82,7 @@ enum MiniStyle {
 }
 
 /// Buttons of the second row, in their default order.
-const stripButtons = ['lyrics', 'shp', 'silk', 'sleep', 'more'];
+const stripButtons = ['lyrics', 'shp', 'silk', 'sleep', 'output', 'more'];
 
 class PlayerLook {
   // Background.
@@ -248,8 +248,15 @@ class PlayerLook {
         for (final s in strip)
           if (s is String && stripButtons.contains(s)) s,
       ];
-      // Buttons added in later versions join at the end.
-      p.strip = {...known, ...stripButtons}.toList();
+      // Buttons added in later versions join at the end, but «Ещё» stays
+      // last where the listener had it last.
+      final merged = {...known, ...stripButtons}.toList();
+      if (known.isNotEmpty && known.last == 'more') {
+        merged
+          ..remove('more')
+          ..add('more');
+      }
+      p.strip = merged;
     }
     p.density = n('density', p.density, .6, 1.6);
     p.mini = e(MiniStyle.values, 'mini', p.mini);
@@ -288,7 +295,7 @@ class PlayerLook {
       'playStyle': 'bare',
       'playSize': 56,
       'skip': true,
-      'strip': ['lyrics', 'more', 'shp', 'silk', 'sleep'],
+      'strip': ['lyrics', 'more', 'shp', 'silk', 'sleep', 'output'],
       'density': .8,
     },
     'Атмосфера': {

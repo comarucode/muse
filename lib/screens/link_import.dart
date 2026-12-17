@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../accounts.dart' show Service;
 import '../data.dart';
 import '../motion.dart';
 import '../theme.dart';
@@ -10,14 +11,14 @@ import '../yandex_import.dart';
 import 'import_flow.dart';
 
 /// Opens the link import and reports where the tracks went.
-Future<void> startYandexImport(BuildContext context) async {
+Future<void> startYandexImport(BuildContext context, {Service? liked}) async {
   Haptics.mediumImpact();
   final result = await Navigator.of(context, rootNavigator: true)
       .push<ImportResult>(
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 460),
           reverseTransitionDuration: const Duration(milliseconds: 320),
-          pageBuilder: (_, _, _) => const YandexImportScreen(),
+          pageBuilder: (_, _, _) => YandexImportScreen(liked: liked),
           transitionsBuilder: (_, a, _, child) {
             final curve = CurvedAnimation(
               parent: a,
@@ -43,7 +44,10 @@ Future<void> startYandexImport(BuildContext context) async {
 
 /// Three steps: a link, the tracks found for it, where they go.
 class YandexImportScreen extends StatefulWidget {
-  const YandexImportScreen({super.key});
+  const YandexImportScreen({super.key, this.liked});
+
+  /// Opens the account's own liked songs in this service straight away.
+  final Service? liked;
 
   @override
   State<YandexImportScreen> createState() => _YandexImportScreenState();
@@ -56,6 +60,7 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
   String? error;
   bool loading = false, searching = false, closed = false;
   YandexList? list;
+  String from = 'Яндекс Музыка';
   int choice = targetNew;
 
   List<ExternalTrack> get rows => list?.tracks ?? const [];
@@ -76,6 +81,12 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.liked case final s?) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => load(YandexLink.liked(s)),
+      );
+      return;
+    }
     // A link already copied is the usual reason to be here.
     Clipboard.getData(Clipboard.kTextPlain).then((data) {
       final text = data?.text ?? '';
@@ -104,17 +115,19 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
     }
   }
 
-  Future<void> load() async {
+  Future<void> load([YandexLink? given]) async {
     if (loading) return;
-    final parsed = YandexLink.parse(link.text);
+    final parsed = given ?? YandexLink.parse(link.text);
     if (parsed == null) {
       Haptics.selectionClick();
       setState(
         () => error =
-            'Нужна ссылка на плейлист, альбом или трек из Яндекс Музыки',
+            'Нужна ссылка на плейлист, альбом или трек из Яндекс Музыки, '
+            'Spotify или ВК',
       );
       return;
     }
+    from = parsed.from;
     Haptics.mediumImpact();
     FocusScope.of(context).unfocus();
     setState(() {
@@ -302,12 +315,10 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
         child: MIcon(CupertinoIcons.link, size: 26, color: white),
       ),
       importHeading(
-        'Из Яндекс Музыки',
-        Source.yandexOn
-            ? 'Вставьте ссылку на плейлист, альбом или трек. Песни '
-                  'возьмутся прямо из Яндекса'
-            : 'Вставьте ссылку на плейлист, альбом или трек. Muse найдёт '
-                  'каждую песню в своих источниках',
+        'По ссылке',
+        'Плейлист, альбом или трек из Яндекс Музыки, Spotify или ВК. '
+            'Подключённые Яндекс и ВК отдадут песни сами, остальное Muse '
+            'найдёт в своих источниках',
       ),
       Container(
         padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
@@ -337,7 +348,7 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   isDense: true,
-                  hintText: 'music.yandex.ru/…',
+                  hintText: 'music.yandex.ru, open.spotify.com, vk.com…',
                   hintStyle: type(15, color: faint),
                 ),
               ),
@@ -376,26 +387,21 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
       for (final (icon, text) in [
         (
           CupertinoIcons.link,
-          'В Яндекс Музыке: «Поделиться» → «Скопировать ссылку»',
+          'В приложении сервиса: «Поделиться» → «Скопировать ссылку»',
         ),
-        if (Source.yandexOn)
+        (
+          CupertinoIcons.search,
+          'Песни Spotify и неподключённых сервисов ищутся по названию, '
+              'артисту и длительности. Похожие версии и каверы не '
+              'подставляются',
+        ),
+        if (!Source.yandexOn || !Source.vkOn)
           (
             CupertinoIcons.antenna_radiowaves_left_right,
-            'Яндекс подключён как источник — треки возьмутся прямо оттуда, '
-                'искать ничего не придётся',
-          )
-        else ...[
-          (
-            CupertinoIcons.search,
-            'Каждый трек ищется по названию, артисту и длительности. '
-                'Похожие версии и каверы не подставляются',
+            'Подключите ${[if (!Source.yandexOn) 'Яндекс', if (!Source.vkOn) 'ВК'].join(' и ')} '
+                'в Настройках → Источники — песни будут играть прямо оттуда, '
+                'и закрытые плейлисты откроются',
           ),
-          (
-            CupertinoIcons.antenna_radiowaves_left_right,
-            'Подключите Яндекс в Настройках → Источники — треки будут играть '
-                'прямо из него, и закрытые плейлисты тоже откроются',
-          ),
-        ],
       ])
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -444,7 +450,7 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Яндекс Музыка · $total ${tracksWord(total)}',
+                    '$from · $total ${tracksWord(total)}',
                     style: type(13, color: dim),
                   ),
                 ],

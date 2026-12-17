@@ -77,7 +77,14 @@ void main() {
     expect(Skin.i.player.artShape, ArtShape.vinyl);
     expect(Skin.i.player.headerText, 'ночной эфир');
     // Unknown and missing buttons are filled back in, in default order.
-    expect(Skin.i.player.strip, ['more', 'lyrics', 'shp', 'silk', 'sleep']);
+    expect(Skin.i.player.strip, [
+      'more',
+      'lyrics',
+      'shp',
+      'silk',
+      'sleep',
+      'output',
+    ]);
     // A colour theme leaves the layout alone.
     Skin.i.applyPreset(presets[2]);
     expect(Skin.i.player.artShape, ArtShape.vinyl);

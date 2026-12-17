@@ -30,6 +30,7 @@ import '../skin.dart';
 import '../theme.dart';
 import 'actions.dart';
 import 'lyrics_sheet.dart';
+import 'output_sheet.dart';
 import '../widgets.dart';
 
 part 'shp.dart';
@@ -385,6 +386,10 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
           'Таймер сна',
           player.sleeping,
           () => showSleepTimer(context),
+        ),
+        'output' => OutputButton(
+          size: look.modeSize,
+          accentOn: look.modeAccent,
         ),
         'more' => _Mode(
           CupertinoIcons.ellipsis,

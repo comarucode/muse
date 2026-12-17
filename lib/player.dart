@@ -651,7 +651,7 @@ class Player extends ChangeNotifier {
       // SoundCloud names the uploader as the provider: compare services.
       String? service(String? p) => p == null
           ? null
-          : p == 'YouTube' || p == 'Яндекс Музыка'
+          : p == 'YouTube' || p == 'Яндекс Музыка' || p == 'ВК'
           ? p
           : 'SoundCloud';
       final own = Streaming.sourceName(track);
@@ -708,6 +708,7 @@ class Player extends ChangeNotifier {
     final endpoint = track.endpoint ?? '';
     final renewable =
         endpoint.startsWith('yt:') ||
+        endpoint.startsWith('vk:') ||
         endpoint.startsWith('ya:') ||
         endpoint.startsWith('https://api-v2.soundcloud.com/');
     final transient =

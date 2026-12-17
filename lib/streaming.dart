@@ -31,6 +31,8 @@ AudioInfo audioInfo(Track t) {
             ? 'YouTube'
             : e.startsWith('ya:')
             ? 'Яндекс Музыка'
+            : e.startsWith('vk:')
+            ? 'ВК'
             : cloud
             ? 'SoundCloud'
             : null),
@@ -75,6 +77,8 @@ enum Source {
   youtube('YouTube'),
   soundcloud('SoundCloud'),
   yandex('Яндекс'),
+  vk('ВК'),
+  spotify('Spotify'),
   flac('FLAC');
 
   const Source(this.label);
@@ -84,9 +88,19 @@ enum Source {
   static bool get yandexOn =>
       Streaming.youtubeEnabled && Accounts.instance.connected(Service.yandex);
 
+  /// VK plays its own audio once the user signs in (personal build only).
+  static bool get vkOn =>
+      Streaming.youtubeEnabled && Accounts.instance.connected(Service.vk);
+
+  /// Spotify lends its catalogue; the songs play from the other sources.
+  static bool get spotifyOn =>
+      Streaming.youtubeEnabled && Accounts.instance.connected(Service.spotify);
+
   static List<Source> get available => [
     all,
     if (yandexOn) yandex,
+    if (vkOn) vk,
+    if (spotifyOn) spotify,
     if (Streaming.youtubeEnabled) youtube,
     soundcloud,
   ];
@@ -571,6 +585,12 @@ class Streaming {
       case Source.yandex:
         yield await Accounts.instance.yandexSearch(query);
         return;
+      case Source.vk:
+        yield await Accounts.instance.vkSearch(query);
+        return;
+      case Source.spotify:
+        yield await Accounts.instance.spotifySearch(query);
+        return;
       case Source.flac:
       case Source.all:
         break;
@@ -578,6 +598,7 @@ class Streaming {
 
     final asks = [
       if (Source.yandexOn) () => Accounts.instance.yandexSearch(query),
+      if (Source.vkOn) () => Accounts.instance.vkSearch(query),
       // Without a proof-of-origin token YouTube serves only the first minute
       // of a track, so it is searched only in the personal build.
       if (youtubeEnabled) () => youtubeSearch(query),
@@ -821,6 +842,7 @@ class Streaming {
   static String? sourceName(Track t) {
     final e = t.endpoint ?? '';
     if (e.startsWith('ya:')) return 'Яндекс Музыка';
+    if (e.startsWith('vk:')) return 'ВК';
     if (e.startsWith('yt:')) return 'YouTube';
     if (e.startsWith(_sc) || e.contains('soundcloud:tracks:')) {
       return 'SoundCloud';
@@ -834,6 +856,7 @@ class Streaming {
     for (final s in [
       if (Source.yandexOn) 'Яндекс Музыка',
       if (youtubeEnabled) 'YouTube',
+      if (Source.vkOn) 'ВК',
       'SoundCloud',
     ])
       if (s != sourceName(t) && !tried.contains(s)) s,
@@ -852,6 +875,7 @@ class Streaming {
       try {
         final found = await switch (s) {
           'Яндекс Музыка' => Accounts.instance.yandexSearch(q),
+          'ВК' => Accounts.instance.vkSearch(q),
           'YouTube' => youtubeSearch(q),
           _ => soundcloudSearch(q),
         }.timeout(const Duration(seconds: 10));
@@ -871,6 +895,7 @@ class Streaming {
             info: (provider: 'Яндекс Музыка', format: _yaFormat(url)),
           );
         }
+        if (s == 'ВК') return await _vkAudio(match.endpoint!);
         return await _resolve(match, null, false);
       } catch (e) {
         debugPrint('muse: no stand-in from $s: $e');
@@ -878,6 +903,15 @@ class Streaming {
       }
     }
     throw last ?? const HttpException('No matching recording');
+  }
+
+  static Future<ResolvedAudio> _vkAudio(String endpoint) async {
+    final a = await Accounts.instance.vkUrl(endpoint.substring(3));
+    return (
+      url: a.url,
+      hls: a.hls,
+      info: (provider: 'ВК', format: a.hls ? 'HLS' : 'MP3'),
+    );
   }
 
   static String _yaFormat(String url) => url.contains('/get-aac/')
@@ -955,7 +989,15 @@ class Streaming {
         debugPrint('muse: yandex refused, matching elsewhere: $refused');
       }
     }
+    if (e.startsWith('vk:') && Source.vkOn) {
+      try {
+        return await _vkAudio(e);
+      } catch (refused) {
+        debugPrint('muse: vk refused, matching elsewhere: $refused');
+      }
+    }
     if (e.startsWith('ya:') ||
+        e.startsWith('vk:') ||
         e.startsWith('sp:') ||
         e.contains('audius.co/')) {
       return _resolve(await _match(t), quality);

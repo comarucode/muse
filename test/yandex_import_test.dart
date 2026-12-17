@@ -305,7 +305,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Своя музыка'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Из Яндекс Музыки'));
+    await t.tap(find.text('По ссылке'));
     await t.pumpAndSettle();
     expect(find.byType(YandexImportScreen), findsOneWidget);
 

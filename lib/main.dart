@@ -16,6 +16,7 @@ import 'orb.dart';
 import 'streaming.dart';
 import 'data.dart';
 import 'lyrics.dart';
+import 'output.dart';
 import 'intro.dart';
 import 'media.dart';
 import 'accounts.dart';
@@ -72,6 +73,7 @@ Future<void> main() async {
   await Playlists.instance.load();
   await Accounts.instance.load();
   await LyricsPrefs.instance.load();
+  unawaited(AudioOutput.instance.refresh());
   final saved = await Store.read('likes');
   final player = Player(first.tracks, liked: Track.listFrom(saved))
     ..onArtwork = (url) => CachedArt.of(url).resolve(ImageConfiguration.empty);
