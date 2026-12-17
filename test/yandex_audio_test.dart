@@ -24,6 +24,7 @@ void main() {
 
   setUp(() {
     asked.clear();
+    Accounts.fileSize = (_) async => null;
     Accounts.send = (url, {headers = const {}, body, contentType = ''}) async {
       asked.add((url: url, headers: headers));
       for (final MapEntry(:key, :value) in answers.entries) {
@@ -148,8 +149,9 @@ void main() {
       Accounts.instance.yandexUrl('42'),
       throwsA(predicate((e) => '$e'.contains('preview'))),
     );
-    expect(asked.where((a) => a.url.contains('get-file-info')), isEmpty);
-    expect(Accounts.instance.yandexProblem, contains('30 секунд'));
+    // The desktop routes are still asked: they sometimes have the song.
+    expect(asked.where((a) => a.url.contains('get-file-info')), hasLength(2));
+    expect(Accounts.instance.yandexProblem, contains('30-секундный'));
   });
 
   test(
@@ -170,4 +172,75 @@ void main() {
       );
     },
   );
+
+  test('a full-looking address with a half-minute file is passed over, '
+      'and the lossless one taken', () async {
+    answers = {
+      '/tracks/42/download-info': (_) => info([
+        {
+          'codec': 'mp3',
+          'bitrateInKbps': 320,
+          'preview': false,
+          'downloadInfoUrl': 'https://dl/mp3',
+        },
+      ]),
+      'https://dl/mp3': (_) => xml,
+      'quality=nq': (_) => jsonEncode({
+        'result': {
+          'downloadInfo': {
+            'url': 'https://strm/nq.mp3',
+            'codec': 'mp3',
+            'bitrate': 192,
+            'transport': 'raw',
+          },
+        },
+      }),
+      'quality=lossless': (_) => jsonEncode({
+        'result': {
+          'downloadInfo': {
+            'url': 'https://strm/song.flac.mp4',
+            'codec': 'flac-mp4',
+            'transport': 'raw',
+          },
+        },
+      }),
+    };
+    // 30 seconds at 320 and 192 kbps; the FLAC is the whole song.
+    Accounts.fileSize = (url) async => url.contains('flac')
+        ? 22000000
+        : url.contains('nq')
+        ? 720000
+        : 1200000;
+    final log = <String>[];
+    final url = await Accounts.instance.yandexUrl(
+      '42',
+      seconds: 200,
+      log: log.add,
+    );
+    expect(url, 'https://strm/song.flac.mp4');
+    expect(log.where((l) => l.contains('отрывок')), hasLength(2));
+    final lossless = Uri.parse(asked.last.url).queryParameters;
+    expect(lossless['codecs'], 'flac-mp4');
+    expect(Accounts.instance.yandexProblem, isNull);
+  });
+
+  test('Yandex lyrics are asked signed, as LRC first', () async {
+    answers = {
+      '/tracks/42/lyrics': (_) => jsonEncode({
+        'result': {'downloadUrl': 'https://lyr/42.lrc'},
+      }),
+      'https://lyr/42.lrc': (_) => '[00:01.00]Привет',
+    };
+    expect(await Accounts.instance.yandexLyrics('42:7'), '[00:01.00]Привет');
+    final q = Uri.parse(asked.firstWhere((a) => a.url.contains('/lyrics')).url)
+        .queryParameters;
+    expect(q['format'], 'LRC');
+    final expected = base64.encode(
+      Hmac(
+        sha256,
+        utf8.encode('p93jhgh689SBReK6ghtw62'),
+      ).convert(utf8.encode('42${q['timeStamp']}')).bytes,
+    );
+    expect(q['sign'], expected);
+  });
 }

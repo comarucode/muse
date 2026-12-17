@@ -80,6 +80,115 @@ class _LyricsPaneState extends State<LyricsPane> {
   }
 }
 
+/// The line being sung, its words filling with light letter by letter as
+/// they are sung.
+class SungLine extends StatelessWidget {
+  const SungLine(this.pieces, this.style, {super.key});
+  final List<Word> pieces;
+  final TextStyle style;
+
+  /// The pieces grouped into whole words, so a line never breaks inside one.
+  static List<List<Word>> words(List<Word> pieces) {
+    final out = <List<Word>>[[]];
+    for (final p in pieces) {
+      out.last.add(p);
+      if (p.text.endsWith(' ') || p.text.endsWith('\u00a0')) out.add([]);
+    }
+    return [
+      for (final w in out)
+        if (w.isNotEmpty) w,
+    ];
+  }
+
+  /// How much of [word] has been sung at [at], from 0 to 1, weighed by
+  /// letters so a long syllable fills for longer.
+  static double sung(List<Word> word, Duration at) {
+    var total = 0, done = 0.0;
+    for (final p in word) {
+      final n = p.text.trim().length.clamp(1, 99);
+      total += n;
+      final span = (p.end - p.at).inMicroseconds;
+      final t = span <= 0
+          ? (at >= p.at ? 1.0 : 0.0)
+          : ((at - p.at).inMicroseconds / span).clamp(0.0, 1.0);
+      done += n * t;
+    }
+    return total == 0 ? 0 : done / total;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = words(pieces);
+    final dimmed = style.color?.withValues(alpha: .34) ?? tone(0.34);
+    return Tick(
+      every: const Duration(milliseconds: 16),
+      builder: (_, player) {
+        final at =
+            player.position + LyricsPrefs.instance.shiftOf(player.current);
+        return Text.rich(
+          TextSpan(
+            children: [
+              for (final w in grouped)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: _Fill(
+                    text: w.map((p) => p.text).join(),
+                    style: style,
+                    dimmed: dimmed,
+                    done: sung(w, at),
+                  ),
+                ),
+            ],
+          ),
+          style: style,
+        );
+      },
+    );
+  }
+}
+
+class _Fill extends StatelessWidget {
+  const _Fill({
+    required this.text,
+    required this.style,
+    required this.dimmed,
+    required this.done,
+  });
+  final String text;
+  final TextStyle style;
+  final Color dimmed;
+  final double done;
+
+  @override
+  Widget build(BuildContext context) {
+    final lit = style.color ?? white;
+    final child = Text(text, style: style.copyWith(color: lit));
+    if (done >= 1) {
+      return Transform.translate(offset: const Offset(0, -1.5), child: child);
+    }
+    // A soft edge, a few letters wide, runs through the word.
+    const edge = .14;
+    final at = -edge + done * (1 + 2 * edge);
+    return Transform.translate(
+      offset: Offset(0, -1.5 * done),
+      child: ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) => LinearGradient(
+          colors: [lit, lit, dimmed, dimmed],
+          stops: [
+            0,
+            (at - edge / 2).clamp(0.0, 1.0),
+            (at + edge / 2).clamp(0.0, 1.0),
+            1,
+          ],
+        ).createShader(r),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _Words extends StatefulWidget {
   const _Words(this.lyrics, this.translate);
   final TranslateLines translate;
@@ -322,7 +431,10 @@ class _WordsState extends State<_Words> {
                   if (timed)
                     Tick(
                       builder: (_, player) {
-                        sync(player.position);
+                        sync(
+                          player.position +
+                              LyricsPrefs.instance.shiftOf(player.current),
+                        );
                         return const SizedBox.shrink();
                       },
                     ),
@@ -385,14 +497,30 @@ class _WordsState extends State<_Words> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        line.text.isEmpty ? '· · ·' : line.text,
-                                        style: type(
-                                          timed ? font : font * .85,
-                                          weight: timed ? 750 : 550,
-                                          spacing: -.6,
-                                          height: 1.2,
-                                        ),
+                                      ValueListenableBuilder<int>(
+                                        valueListenable: active,
+                                        builder: (_, current, _) {
+                                          final style = type(
+                                            timed ? font : font * .85,
+                                            weight: timed ? 750 : 550,
+                                            spacing: -.6,
+                                            height: 1.2,
+                                          );
+                                          final pieces = widget.lyrics.wordsOf(
+                                            i,
+                                          );
+                                          if (i == current &&
+                                              pieces.isNotEmpty &&
+                                              LyricsPrefs.instance.words) {
+                                            return SungLine(pieces, style);
+                                          }
+                                          return Text(
+                                            line.text.isEmpty
+                                                ? '· · ·'
+                                                : line.text,
+                                            style: style,
+                                          );
+                                        },
                                       ),
                                       if (translated != null &&
                                           translated![i].isNotEmpty)

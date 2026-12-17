@@ -235,39 +235,98 @@ class Accounts extends ChangeNotifier {
   /// subscription Yandex only offers a 30-second preview, which is refused:
   /// the whole song from another service is better.
   ///
-  /// Two ways in: `download-info`, whose `downloadInfoUrl` is exchanged for
-  /// a signed storage address (mp3 or aac), and the signed `get-file-info`
-  /// that the desktop client uses. The second is tried when the first fails.
-  Future<String> yandexUrl(String id, {void Function(String)? log}) async {
+  /// Three ways in, as the RxPlayer project found them: `download-info`,
+  /// whose `downloadInfoUrl` is exchanged for a signed storage address, then
+  /// the signed `get-file-info` of the desktop client, plain quality and
+  /// lossless. Yandex sometimes answers a full-looking address with a
+  /// half-minute file, so each file's size is checked against the song's
+  /// length before it is taken.
+  Future<String> yandexUrl(
+    String id, {
+    int seconds = 0,
+    void Function(String)? log,
+  }) async {
     if (_yandex == null) throw const HttpException('Яндекс не подключён');
     final track = id.split(':').first;
-    Object? first;
-    try {
-      final url = await _byDownloadInfo(track, log);
-      yandexProblem = null;
-      return url;
-    } catch (e) {
-      first = e;
-      log?.call('download-info: $e');
-      // No Plus: the other way would give the same half minute.
-      if ('$e'.contains('only a preview')) {
-        yandexProblem = 'без Плюса Яндекс даёт только 30 секунд';
-        rethrow;
+    final refusals = <String>[];
+    var previews = 0;
+    for (final (name, route)
+        in <(String, Future<({String url, int kbps})> Function())>[
+          ('download-info', () => _byDownloadInfo(track, log)),
+          ('get-file-info', () => _byFileInfo(track, log, lossless: false)),
+          ('get-file-info flac', () => _byFileInfo(track, log, lossless: true)),
+        ]) {
+      try {
+        final r = await route();
+        final cut = await _cutShort(r.url, r.kbps, seconds, log);
+        if (cut != null) {
+          previews++;
+          refusals.add('$name: $cut');
+          log?.call('$name: $cut');
+          continue;
+        }
+        yandexProblem = null;
+        return r.url;
+      } catch (e) {
+        refusals.add('$name: $e');
+        log?.call('$name: $e');
+        if ('$e'.contains('only a preview')) previews++;
       }
     }
-    try {
-      final url = await _byFileInfo(track, log);
-      yandexProblem = null;
-      return url;
-    } catch (e) {
-      log?.call('get-file-info: $e');
-      yandexProblem = '$first; $e';
-      debugPrint('muse: yandex refused $id: $yandexProblem');
-      throw first;
-    }
+    yandexProblem = previews > 0
+        ? 'Яндекс отдал только 30-секундный отрывок'
+        : refusals.join('; ');
+    debugPrint('muse: yandex refused $id: ${refusals.join('; ')}');
+    throw HttpException(previews > 0 ? 'only a preview' : refusals.first);
   }
 
-  Future<String> _byDownloadInfo(String id, void Function(String)? log) async {
+  /// How many bytes the file at [url] holds; replaceable in tests.
+  @visibleForTesting
+  static Future<int?> Function(String url) fileSize = _fileSize;
+
+  static Future<int?> _fileSize(String url) async {
+    final req = await _client.getUrl(Uri.parse(url));
+    req.headers.set('Range', 'bytes=0-0');
+    req.headers.set('User-Agent', Streaming.userAgent);
+    final res = await req.close().timeout(const Duration(seconds: 10));
+    await res.drain<void>();
+    if (res.statusCode >= 400)
+      throw HttpException('файл: HTTP ${res.statusCode}');
+    final range = res.headers.value('content-range');
+    final total = range == null ? null : int.tryParse(range.split('/').last);
+    return total ?? (res.statusCode == 200 ? res.contentLength : null);
+  }
+
+  /// Why the file at [url] is not the whole song, or null when it is.
+  Future<String?> _cutShort(
+    String url,
+    int kbps,
+    int seconds,
+    void Function(String)? log,
+  ) async {
+    if (seconds < 50 || kbps <= 0) return null;
+    final int? bytes;
+    try {
+      bytes = await fileSize(url);
+    } catch (e) {
+      // A file that cannot be measured is still worth a try.
+      log?.call('размер: $e');
+      return null;
+    }
+    if (bytes == null || bytes <= 0) return null;
+    final heard = bytes * 8 / (kbps * 1000);
+    log?.call(
+      'файл: ${(bytes / 1048576).toStringAsFixed(1)} МБ, около ${heard.round()} с из $seconds',
+    );
+    return heard < seconds * .6 && heard < 45
+        ? 'отрывок на ${heard.round()} с вместо $seconds'
+        : null;
+  }
+
+  Future<({String url, int kbps})> _byDownloadInfo(
+    String id,
+    void Function(String)? log,
+  ) async {
     final all = (await _yaGet('/tracks/$id/download-info') as List).cast<Map>();
     log?.call(
       'download-info: ${[for (final e in all) '${e['codec']} ${e['bitrateInKbps']}${e['preview'] == true ? ' превью' : ''}'].join(', ')}',
@@ -303,14 +362,24 @@ class Accounts extends ChangeNotifier {
       utf8.encode('XGRlBW9FXlekgbPrRHuSiA${path.substring(1)}${tag('s')}'),
     );
     final route = '${best['codec']}'.contains('aac') ? 'get-aac' : 'get-mp3';
-    return 'https://${tag('host')}/$route/$sign/${tag('ts')}$path';
+    return (
+      url: 'https://${tag('host')}/$route/$sign/${tag('ts')}$path',
+      kbps: (best['bitrateInKbps'] as num?)?.toInt() ?? 0,
+    );
   }
 
   /// The desktop client's way: a request signed with its key, answered
-  /// with a plain file address.
-  Future<String> _byFileInfo(String id, void Function(String)? log) async {
+  /// with a plain file address. [lossless] asks for FLAC in MP4, the only
+  /// form the server hands FLAC out in.
+  Future<({String url, int kbps})> _byFileInfo(
+    String id,
+    void Function(String)? log, {
+    required bool lossless,
+  }) async {
     final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    const quality = 'nq', codecs = 'mp3,aac', transport = 'raw';
+    final quality = lossless ? 'lossless' : 'nq';
+    final codecs = lossless ? 'flac-mp4' : 'mp3,aac';
+    const transport = 'raw';
     final signed = Hmac(sha256, utf8.encode('kzqU4XhfCaY6B6JTHODeq5')).convert(
       utf8.encode('$ts$id$quality${codecs.replaceAll(',', '')}$transport'),
     );
@@ -323,16 +392,54 @@ class Accounts extends ChangeNotifier {
         'Authorization': 'OAuth $_yandex',
         'X-Yandex-Music-Client': 'YandexMusicDesktopAppWindows/5.95.0',
         'Accept-Language': 'ru',
+        'Accept': 'application/json',
       },
     );
     final info =
         ((jsonDecode(text) as Map)['result'] as Map?)?['downloadInfo'] as Map?;
-    log?.call('get-file-info: ${info?['codec']} ${info?['transport']}');
-    final url = info?['url'] as String?;
+    log?.call(
+      'get-file-info $quality: ${info?['codec']} ${info?['bitrate'] ?? ''} ${info?['transport']}',
+    );
+    final url =
+        info?['url'] as String? ??
+        ((info?['urls'] as List?)?.whereType<String>().firstOrNull);
     if (info?['transport'] != 'raw' || url == null || url.isEmpty) {
       throw const HttpException('no plain file');
     }
-    return url;
+    final codec = '${info?['codec']}';
+    final kbps =
+        (info?['bitrate'] as num?)?.toInt() ??
+        (codec.startsWith('flac') ? 700 : 0);
+    return (url: url, kbps: kbps);
+  }
+
+  /// The words of a track, as LRC when Yandex has them in time, else as
+  /// plain text; null when it has none. Signed like the Android client.
+  Future<String?> yandexLyrics(String id) async {
+    if (_yandex == null) return null;
+    final track = id.split(':').first;
+    for (final format in ['LRC', 'TEXT']) {
+      final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final sign = base64.encode(
+        Hmac(
+          sha256,
+          utf8.encode('p93jhgh689SBReK6ghtw62'),
+        ).convert(utf8.encode('$track$ts')).bytes,
+      );
+      try {
+        final r = await _yaGet(
+          '/tracks/$track/lyrics?format=$format&timeStamp=$ts'
+          '&sign=${Uri.encodeQueryComponent(sign)}',
+        ) as Map?;
+        final url = r?['downloadUrl'] as String?;
+        if (url == null || url.isEmpty) continue;
+        final text = await _send(url);
+        if (text.trim().isNotEmpty) return text;
+      } on HttpException catch (e) {
+        if (!e.message.contains('404')) rethrow;
+      }
+    }
+    return null;
   }
 
   /// Runs one well-known track through every step and says what happened,
@@ -361,7 +468,11 @@ class Accounts extends ChangeNotifier {
       return out;
     }
     try {
-      final url = await yandexUrl(t.endpoint!.substring(3), log: say);
+      final url = await yandexUrl(
+        t.endpoint!.substring(3),
+        seconds: t.seconds,
+        log: say,
+      );
       final req = await _client.getUrl(Uri.parse(url));
       req.headers.set('Range', 'bytes=0-1');
       req.headers.set('User-Agent', Streaming.userAgent);
@@ -374,6 +485,18 @@ class Accounts extends ChangeNotifier {
       );
     } catch (e) {
       say('Звук: не получен ($e)');
+    }
+    try {
+      final words = await yandexLyrics(t.endpoint!.substring(3));
+      say(
+        words == null
+            ? 'Текст: у Яндекса нет'
+            : words.contains(RegExp(r'^\[\d+:', multiLine: true))
+            ? 'Текст: есть, по строкам во времени'
+            : 'Текст: есть, без времени',
+      );
+    } catch (e) {
+      say('Текст: ошибка ($e)');
     }
     return out;
   }

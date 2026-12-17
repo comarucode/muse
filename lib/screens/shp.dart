@@ -181,7 +181,10 @@ class _ShpState extends State<ShpScreen> with WidgetsBindingObserver {
                             scaleY: 1,
                             child: Tick(
                               builder: (_, player) {
-                                final line = words.atPosition(player.position);
+                                final line = words.atPosition(
+                                  player.position +
+                                      LyricsPrefs.instance.shiftOf(t),
+                                );
                                 if (line.isEmpty)
                                   return const SizedBox.shrink();
                                 return Text(

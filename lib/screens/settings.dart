@@ -8,6 +8,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../lyrics.dart';
 import '../accounts.dart';
 import '../brain.dart';
 import '../player.dart';
@@ -113,6 +114,36 @@ class SettingsScreen extends StatelessWidget {
             ),
             Divider(height: 1, color: hairline),
           ],
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: 6,
+            ),
+            leading: MIcon(CupertinoIcons.quote_bubble, color: white),
+            title: Text('Тексты песен', style: type(17, weight: 550)),
+            subtitle: ListenableBuilder(
+              listenable: LyricsPrefs.instance,
+              builder: (_, _) {
+                final n = LyricsSettings.offered
+                    .where(LyricsPrefs.instance.enabled)
+                    .length;
+                return Text(
+                  '${n == 0 ? 'Выключены' : '$n ${n == 1
+                            ? 'источник'
+                            : n < 5
+                            ? 'источника'
+                            : 'источников'}'}'
+                  '${LyricsPrefs.instance.words ? ', по словам' : ''}',
+                  style: type(13, color: dim),
+                );
+              },
+            ),
+            trailing: MIcon(CupertinoIcons.chevron_right, size: 16, color: dim),
+            onTap: () => Navigator.of(context).push(
+              CupertinoPageRoute<void>(builder: (_) => const LyricsSettings()),
+            ),
+          ),
+          Divider(height: 1, color: hairline),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 4,
@@ -267,12 +298,74 @@ class _About extends StatelessWidget {
                     ),
                   ),
                   Text('за источники музыки', style: type(14, color: dim)),
+                  const SizedBox(height: 26),
+                  const _Borrowed(),
                   const SizedBox(height: 20),
                 ],
               ),
             ),
           );
         },
+      ),
+    ),
+  );
+}
+
+/// What Muse learned from other projects and which services it leans on,
+/// said plainly. The ideas are re-made here, not copied.
+class _Borrowed extends StatelessWidget {
+  const _Borrowed();
+
+  static const rows = [
+    (
+      'Яндекс Музыка как источник',
+      'Вход, подписанные запросы к звуку и тексту, импорт плейлистов. '
+          'Подсмотрено у RxPlayer',
+    ),
+    (
+      'Тексты по словам',
+      'Разметка Apple Music из BetterLyrics и LyricsPlus, слова LRCLIB и '
+          'Unison. Набор источников — как в RxPlayer',
+    ),
+    ('Сдвиг текста', 'Поправка для каждой песни. Идея RxPlayer'),
+    (
+      'Тексты песен',
+      'LRCLIB, BetterLyrics, LyricsPlus (YouLy+), Unison и Яндекс Музыка',
+    ),
+    ('Музыка', 'YouTube Music, SoundCloud, Яндекс Музыка и Internet Archive'),
+    ('Источники музыки', 'Подход к ним — от RxPlayer и Liner'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+            child: Text(
+              'Что взято у других',
+              style: type(13, weight: 650, color: dim),
+            ),
+          ),
+          for (final (title, text) in rows) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: type(15, weight: 600)),
+                  const SizedBox(height: 2),
+                  Text(text, style: type(13, color: dim)),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: hairline),
+          ],
+        ],
       ),
     ),
   );
@@ -609,4 +702,121 @@ class WaveBrainSettings extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Where song texts come from, and how they light up.
+class LyricsSettings extends StatelessWidget {
+  const LyricsSettings({super.key});
+
+  /// Yandex is asked only in the build that can sign in to it.
+  static List<LyricsProvider> get offered => [
+    for (final p in LyricsProvider.values)
+      if (p != LyricsProvider.yandex || Streaming.youtubeEnabled) p,
+  ];
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ink,
+    appBar: _header(context, 'Тексты песен'),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([LyricsPrefs.instance, Accounts.instance]),
+        builder: (context, _) {
+          final prefs = LyricsPrefs.instance;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 6,
+                ),
+                leading: MIcon(CupertinoIcons.textformat, color: white),
+                title: Text('По словам', style: type(17, weight: 550)),
+                subtitle: Text(
+                  'Слова заливаются светом, пока их поют. Где разметки по '
+                  'словам нет, текст идёт строками',
+                  style: type(13, color: dim),
+                ),
+                trailing: Switch(
+                  value: prefs.words,
+                  onChanged: (v) {
+                    Haptics.selectionClick();
+                    prefs.words = v;
+                  },
+                  activeThumbColor: onAccent,
+                  activeTrackColor: accent,
+                  inactiveThumbColor: dim,
+                  inactiveTrackColor: shade(.1),
+                  trackOutlineColor: WidgetStatePropertyAll(hairline),
+                ),
+                onTap: () {
+                  Haptics.selectionClick();
+                  prefs.words = !prefs.words;
+                },
+              ),
+              Divider(height: 1, color: hairline),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 22, 4, 6),
+                child: Text(
+                  'Источники',
+                  style: type(13, weight: 650, color: dim),
+                ),
+              ),
+              for (final p in offered) ...[
+                Semantics(
+                  selected: prefs.enabled(p),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 6,
+                    ),
+                    leading: MIcon(
+                      p == LyricsProvider.yandex
+                          ? CupertinoIcons.music_note_2
+                          : CupertinoIcons.text_quote,
+                      color: white,
+                    ),
+                    title: Text(p.label, style: type(17, weight: 550)),
+                    subtitle: Text(
+                      p == LyricsProvider.yandex &&
+                              !Accounts.instance.connected(Service.yandex)
+                          ? 'Заработает, когда войдёте в Яндекс в Источниках'
+                          : p.about,
+                      style: type(13, color: dim),
+                    ),
+                    trailing: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 180),
+                      opacity: prefs.enabled(p) ? 1 : 0,
+                      child: MIcon(
+                        CupertinoIcons.check_mark,
+                        size: 20,
+                        color: white,
+                      ),
+                    ),
+                    onTap: () {
+                      Haptics.selectionClick();
+                      prefs.toggle(p);
+                    },
+                  ),
+                ),
+                Divider(height: 1, color: hairline),
+              ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
+                child: Text(
+                  'Muse спрашивает всех сразу и берёт текст по словам, если он '
+                  'где-то есть, иначе — по строкам, в порядке этого списка. '
+                  'Сервисам уходят только название, артист и длина песни. '
+                  'Если текст спешит или опаздывает, поправьте его в меню '
+                  'трека: «Сдвиг текста».',
+                  style: type(13, color: faint),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }

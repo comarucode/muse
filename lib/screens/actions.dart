@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 
 import '../cover.dart';
 import '../data.dart';
+import '../lyrics.dart';
 import '../motion.dart';
 import '../player.dart';
 import '../playlists.dart';
@@ -902,6 +903,7 @@ class _TrackSheet extends StatefulWidget {
 class _TrackSheetState extends State<_TrackSheet> {
   bool choosing = false;
   bool tuning = false;
+  bool shifting = false;
   Track get track => widget.track;
   Widget row(IconData icon, String label, VoidCallback tap, {bool? checked}) =>
       Pressable(
@@ -942,7 +944,7 @@ class _TrackSheetState extends State<_TrackSheet> {
     final lists = Playlists.instance;
     void close() => Navigator.pop(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([lists, player]),
+      listenable: Listenable.merge([lists, player, LyricsPrefs.instance]),
       builder: (context, _) => AnimatedSize(
         alignment: Alignment.bottomCenter,
         duration: const Duration(milliseconds: 285),
@@ -953,6 +955,11 @@ class _TrackSheetState extends State<_TrackSheet> {
           children: [
             if (tuning)
               _TonePanel(player, back: () => setState(() => tuning = false))
+            else if (shifting)
+              LyricsShiftPanel(
+                track,
+                back: () => setState(() => shifting = false),
+              )
             else if (choosing) ...[
               Row(
                 children: [
@@ -1156,6 +1163,50 @@ class _TrackSheetState extends State<_TrackSheet> {
                     ),
                   ),
                 ),
+              if (player.current.id == track.id)
+                Pressable(
+                  onTap: () {
+                    Haptics.selectionClick();
+                    setState(() => shifting = true);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        MIcon(CupertinoIcons.text_quote, color: dim, size: 21),
+                        const SizedBox(width: 17),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Сдвиг текста',
+                                style: type(16, weight: 550),
+                              ),
+                              Text(
+                                'Если слова спешат или опаздывают',
+                                style: type(12, color: dim),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          shiftLabel(LyricsPrefs.instance.shiftOf(track)),
+                          style: type(14, weight: 650),
+                        ),
+                        const SizedBox(width: 8),
+                        MIcon(
+                          CupertinoIcons.chevron_right,
+                          color: dim,
+                          size: 15,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (player.current.id != track.id) ...[
                 row(CupertinoIcons.text_insert, 'Играть следующим', () {
                   player.playNext(track);
@@ -1181,6 +1232,145 @@ class _TrackSheetState extends State<_TrackSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// `+0,3 с`, `−1,5 с` or `0 с`.
+String shiftLabel(Duration d) {
+  final s = d.inMilliseconds / 1000;
+  if (s == 0) return '0 с';
+  final v = s.abs().toStringAsFixed(1).replaceAll('.', ',');
+  return '${s > 0 ? '+' : '−'}$v с';
+}
+
+/// Moves a song's text earlier or later, for this song only.
+class LyricsShiftPanel extends StatelessWidget {
+  const LyricsShiftPanel(this.track, {super.key, this.back});
+  final Track track;
+  final VoidCallback? back;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = LyricsPrefs.instance;
+    return ListenableBuilder(
+      listenable: prefs,
+      builder: (context, _) {
+        final now = prefs.shiftOf(track);
+        void by(int ms) {
+          Haptics.selectionClick();
+          prefs.setShift(
+            track,
+            prefs.shiftOf(track) + Duration(milliseconds: ms),
+          );
+        }
+
+        Widget step(String label, int ms) => Expanded(
+          child: Semantics(
+            button: true,
+            label:
+                '${ms > 0 ? 'Раньше' : 'Позже'} на ${shiftLabel(Duration(milliseconds: ms.abs())).substring(1)}',
+            excludeSemantics: true,
+            child: Pressable(
+              onTap: () => by(ms),
+              child: Column(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: shade(0.302)),
+                    ),
+                    child: Text(label, style: type(15, weight: 650)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    ms > 0 ? 'раньше' : 'позже',
+                    style: type(12, color: dim),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                if (back != null)
+                  IconButton(
+                    tooltip: 'Назад',
+                    onPressed: back,
+                    icon: MIcon(
+                      CupertinoIcons.chevron_left,
+                      color: white,
+                      size: 20,
+                    ),
+                  )
+                else
+                  const SizedBox(width: 22),
+                Expanded(
+                  child: Text('Сдвиг текста', style: type(22, weight: 700)),
+                ),
+                IconButton(
+                  tooltip: 'Закрыть',
+                  onPressed: () => Navigator.pop(context),
+                  icon: MIcon(CupertinoIcons.xmark, color: dim, size: 18),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(shiftLabel(now), style: type(44, weight: 750, spacing: -1.5)),
+            const SizedBox(height: 4),
+            Text(
+              now == Duration.zero
+                  ? 'Текст идёт как есть'
+                  : now > Duration.zero
+                  ? 'Текст идёт раньше музыки'
+                  : 'Текст идёт позже музыки',
+              style: type(13, color: dim),
+            ),
+            const SizedBox(height: 22),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  step('−0,5', -500),
+                  step('−0,1', -100),
+                  step('+0,1', 100),
+                  step('+0,5', 500),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            AnimatedOpacity(
+              opacity: now == Duration.zero ? 0 : 1,
+              duration: const Duration(milliseconds: 200),
+              child: TextButton(
+                onPressed: now == Duration.zero
+                    ? null
+                    : () {
+                        Haptics.selectionClick();
+                        prefs.setShift(track, Duration.zero);
+                      },
+                child: Text('Сбросить', style: type(15, weight: 600)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 0, 28, 8),
+              child: Text(
+                'Запоминается для этой песни',
+                textAlign: TextAlign.center,
+                style: type(12, color: faint),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -863,14 +863,12 @@ class Streaming {
         if (s == 'Яндекс Музыка') {
           final url = await Accounts.instance.yandexUrl(
             match.endpoint!.substring(3),
+            seconds: match.seconds,
           );
           return (
             url: url,
             hls: false,
-            info: (
-              provider: 'Яндекс Музыка',
-              format: url.contains('/get-aac/') ? 'AAC' : 'MP3',
-            ),
+            info: (provider: 'Яндекс Музыка', format: _yaFormat(url)),
           );
         }
         return await _resolve(match, null, false);
@@ -881,6 +879,12 @@ class Streaming {
     }
     throw last ?? const HttpException('No matching recording');
   }
+
+  static String _yaFormat(String url) => url.contains('/get-aac/')
+      ? 'AAC'
+      : RegExp(r'flac', caseSensitive: false).hasMatch(url)
+      ? 'FLAC'
+      : 'MP3';
 
   static Track? verifiedMatch(Track t, List<Track> candidates) {
     // One spelling: «Оксимирон» on one service is «Oxxxymiron» on another.
@@ -938,14 +942,14 @@ class Streaming {
     // recording from another source, as for an older library entry.
     if (e.startsWith('ya:') && Source.yandexOn) {
       try {
-        final url = await Accounts.instance.yandexUrl(e.substring(3));
+        final url = await Accounts.instance.yandexUrl(
+          e.substring(3),
+          seconds: t.seconds,
+        );
         return (
           url: url,
           hls: false,
-          info: (
-            provider: 'Яндекс Музыка',
-            format: url.contains('/get-aac/') ? 'AAC' : 'MP3',
-          ),
+          info: (provider: 'Яндекс Музыка', format: _yaFormat(url)),
         );
       } catch (refused) {
         debugPrint('muse: yandex refused, matching elsewhere: $refused');

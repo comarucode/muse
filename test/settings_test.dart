@@ -47,7 +47,7 @@ void main() {
     // «Рекомендации» and «Источники» are there only where streaming is.
     expect(
       find.byType(ListTile),
-      findsNWidgets(Streaming.youtubeEnabled ? 6 : 4),
+      findsNWidgets(Streaming.youtubeEnabled ? 7 : 5),
     );
     expect(
       find.text('Источники'),
