@@ -933,7 +933,7 @@ class Taste extends ChangeNotifier {
   }
 
   String _keyFor(List<Track> liked) =>
-      [brain.name, for (final s in seeds(liked)) s.track.id].join(',');
+      ['r2', brain.name, for (final s in seeds(liked)) s.track.id].join(',');
 
   /// Rebuilds the picks when the seeds have changed or gone stale.
   void update(List<Track> liked) {

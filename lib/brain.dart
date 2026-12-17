@@ -173,9 +173,9 @@ class YandexBrain extends Brain {
 
   static Future<String> _send(String url) async {
     final req = await _client.getUrl(Uri.parse(url));
-    req.headers
-      ..set('X-Yandex-Music-Client', 'YandexMusicAndroid/24023621')
-      ..set('Accept-Language', 'ru');
+    // With an account the rotor answers too. Only reads: nothing is sent
+    // back, so the account's own recommendations stay as they are.
+    Accounts.instance.yandexHeaders.forEach(req.headers.set);
     final res = await req.close().timeout(const Duration(seconds: 12));
     final text = await res.transform(utf8.decoder).join();
     if (res.statusCode != 200) {
@@ -199,9 +199,19 @@ class YandexBrain extends Brain {
             throw e;
           });
 
+  /// Podcasts, audiobooks and fairy tales live in the same catalogue.
+  static bool _music(Map o) {
+    final type = '${o['type'] ?? 'music'}';
+    if (type != 'music' && type != 'track') return false;
+    final genre =
+        '${((o['albums'] as List?)?.whereType<Map>().firstOrNull)?['genre'] ?? ''}';
+    return !RegExp(r'podcast|audiobook|fairy|bookmate|spoken|kids')
+        .hasMatch(genre);
+  }
+
   static List<Track> _tracks(Object? list) => [
     for (final o in (list as List? ?? const []).whereType<Map>())
-      ?Accounts.yaTrack(o),
+      if (_music(o)) ?Accounts.yaTrack(o),
   ];
 
   @override
@@ -213,11 +223,46 @@ class YandexBrain extends Brain {
     return _tracks(((r as Map?)?['tracks'] as Map?)?['results']);
   }
 
+  /// Yandex's own radio from a song: the rotor behind «Моя волна», asked
+  /// for two batches. The plain `similar` list, thin and often random for
+  /// anything off the charts, is only the fallback.
   @override
   Future<List<Track>> similar(Track own) async {
-    final id = (own.endpoint ?? '').substring(3);
-    final r = await _get('/tracks/$id/similar');
-    return _tracks((r as Map?)?['similarTracks']);
+    final id = (own.endpoint ?? '').substring(3).split(':').first;
+    final out = <Track>[];
+    final seen = <String>{own.endpoint ?? ''};
+    String? queue;
+    try {
+      for (var batch = 0; batch < 2; batch++) {
+        final r = await _get(
+          '/rotor/station/track:$id/tracks?settings2=true'
+          '${queue == null ? '' : '&queue=$queue'}',
+        );
+        final rows = [
+          for (final e
+              in ((r as Map?)?['sequence'] as List? ?? const [])
+                  .whereType<Map>())
+            if (e['track'] case final Map t) t,
+        ];
+        if (rows.isEmpty) break;
+        for (final t in _tracks(rows)) {
+          if (seen.add(t.endpoint ?? '')) out.add(t);
+        }
+        queue = '${rows.last['id']}';
+      }
+    } catch (e) {
+      debugPrint('muse: yandex radio for $id: $e');
+    }
+    if (out.length >= 4) return out;
+    try {
+      final r = await _get('/tracks/$id/similar');
+      for (final t in _tracks((r as Map?)?['similarTracks'])) {
+        if (seen.add(t.endpoint ?? '')) out.add(t);
+      }
+    } catch (e) {
+      if (out.isEmpty) rethrow;
+    }
+    return out;
   }
 
   @override

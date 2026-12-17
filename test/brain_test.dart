@@ -273,11 +273,27 @@ void main() {
               ],
             },
           },
-          '/tracks/8/similar' => {
-            'similarTracks': [
-              ya('9', 'Пачка сигарет', 'Кино', 3),
-              ya('11', 'Город', 'Аквариум', 5),
+          '/rotor/station/track:8/tracks' when !url.contains('queue=') => {
+            'sequence': [
+              {'track': ya('9', 'Пачка сигарет', 'Кино', 3)},
+              {
+                'track': {
+                  ...ya('40', 'Выпуск 12', 'Подкаст', 40),
+                  'type': 'podcast-episode',
+                },
+              },
+              {'track': ya('11', 'Город', 'Аквариум', 5)},
             ],
+          },
+          '/rotor/station/track:8/tracks' => {
+            'sequence': [
+              {'track': ya('11', 'Город', 'Аквариум', 5)},
+              {'track': ya('12', 'Скованные одной цепью', 'Наутилус', 6)},
+              {'track': ya('13', 'Поезд в огне', 'Аквариум', 5)},
+            ],
+          },
+          '/tracks/8/similar' => {
+            'similarTracks': [ya('14', 'Хочу перемен', 'Кино', 3)],
           },
           '/artists/3/brief-info' => {
             'similarArtists': [
@@ -295,7 +311,7 @@ void main() {
       () => YandexBrain.send = (url) async => throw UnimplementedError(),
     );
 
-    test('asks the catalogue without the account', () async {
+    test('asks the radio from a song, then the artist pages', () async {
       final brain = YandexBrain();
       final seed = Streaming.make(
         'x',
@@ -309,9 +325,17 @@ void main() {
       final own = await brain.find(seed);
       expect(own!.endpoint, 'ya:8');
       expect(brain.artistOf(own), (id: '3', name: 'Кино'));
+      // Yandex's radio from the song, two batches, no podcasts, no repeats.
       final near = await brain.similar(own);
-      expect(near.map((t) => t.title), ['Пачка сигарет', 'Город']);
-      expect(near.last.endpoint, 'ya:11');
+      expect(near.map((t) => t.title), [
+        'Пачка сигарет',
+        'Город',
+        'Скованные одной цепью',
+        'Поезд в огне',
+      ]);
+      expect(near[1].endpoint, 'ya:11');
+      expect(asked.where((p) => p.contains('queue=11')), hasLength(1));
+      expect(asked.where((p) => p.contains('/similar')), isEmpty);
       expect(await brain.artistNamed('Кино'), (id: '3', name: 'КИНО'));
       final ref = (id: '3', name: 'Кино');
       expect((await brain.similarArtists(ref)).map((a) => a.name), [
