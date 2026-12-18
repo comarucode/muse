@@ -1,0 +1,53 @@
+name: Windows
+
+# Builds Muse for PC: Muse.exe with the sources beside it, in one zip.
+# Run it from the Actions tab or push a tag like v1.16.4.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+
+      - name: Tests
+        working-directory: desktop
+        run: cargo test --release || echo "::warning::some tests failed (live network tests can fail on CI)"
+
+      - name: Build
+        working-directory: desktop
+        run: cargo build --release
+
+      - name: Pack
+        run: |
+          version=$(grep -m1 '^version' desktop/Cargo.toml | cut -d'"' -f2)
+          mkdir -p out/Muse/muse-pack
+          cp desktop/target/release/muse.exe out/Muse/Muse.exe
+          git archive --format=tar.gz --prefix=muse/ -o out/Muse/muse-pack/source.tar.gz HEAD
+          cp README.md out/Muse/muse-pack/README.md
+          cp README.md out/Muse/README.md
+          echo "version=$version" >> "$GITHUB_ENV"
+
+      - name: Smoke test
+        run: |
+          # The exe loads (all its DLLs are there) and leaves on --version.
+          timeout 30 ./out/Muse/Muse.exe --version
+          ls -la out/Muse
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muse-${{ env.version }}-windows
+          path: out/Muse

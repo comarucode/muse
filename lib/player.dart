@@ -676,7 +676,11 @@ class Player extends ChangeNotifier {
           : 'SoundCloud';
       final own = Streaming.sourceName(track);
       final from = local == null ? service(source.info.provider) : null;
-      if (from != null && own != null && from != own) {
+      // Once a stand-in is remembered, it is simply where the song plays from.
+      if (from != null &&
+          own != null &&
+          from != own &&
+          !Streaming.fromMemory(track)) {
         _tell('Не заиграл в $own · играет из $from');
       }
       _loaded = track.id;
@@ -698,7 +702,11 @@ class Player extends ChangeNotifier {
       // Have the next song's address ready well before it is wanted, once
       // this one has had a head start.
       _early = Timer(const Duration(seconds: 3), () {
-        if (token == _token && _wantPlay && !waiting) _prepareNext();
+        if (token != _token || _loaded != track.id || waiting) return;
+        // It plays: a stand-in that made it play is the one to start from
+        // next time.
+        if (local == null) Streaming.playedWell(track);
+        if (_wantPlay) _prepareNext();
       });
       if (_retries == 0) Taste.instance.record(track);
       // Counts towards taste only if it was not skipped right away.
@@ -745,6 +753,8 @@ class Player extends ChangeNotifier {
       _startAt = now > Duration.zero ? now : _lastGood;
     }
     Streaming.invalidate(track);
+    // A network hiccup says nothing about the source; a refusal does.
+    if (!transient) Streaming.playedBadly(track);
     final remote =
         renewable &&
         !Downloads.instance.offline &&
@@ -755,8 +765,12 @@ class Player extends ChangeNotifier {
             error is PlayerException &&
             [2004, 2005, 2008].contains(error.code));
     // Not playing from its own service: the same recording from another.
+    // Any song from the net, whatever service it came from (a Spotify
+    // import has none of its own): never give up before the others are asked.
     final streamed =
-        Streaming.sourceName(track) != null &&
+        (Streaming.sourceName(track) != null ||
+            endpoint.startsWith('sp:') ||
+            endpoint.contains('audius.co/')) &&
         !Downloads.instance.offline &&
         !Downloads.instance.saved.containsKey(track.id);
     final switchSource =

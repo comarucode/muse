@@ -830,7 +830,7 @@ class Streaming {
     final cached = _ahead[key];
     if (cached != null) return cached.source;
     if (_ahead.length >= 24) _ahead.remove(_ahead.keys.first);
-    final source = _resolve(t).timeout(const Duration(seconds: 25));
+    final source = _rememberedFirst(t).timeout(const Duration(seconds: 25));
     _ahead[key] = (at: now, source: source);
     source.then<void>(
       (_) {},
@@ -839,6 +839,144 @@ class Streaming {
       },
     );
     return source;
+  }
+
+  // ------------------------------------------------- Remembered stand-ins
+
+  /// The recording that played in place of a track whose own service would
+  /// not, by the track's endpoint. Kept on disk: the next time that track
+  /// starts from the one that worked, without trying its own service first.
+  static final _worked = <String, Track>{};
+  static Future<void>? _workedLoad;
+
+  /// The stand-in chosen for an endpoint by the last lookup, until playback
+  /// shows whether it works.
+  static final _picked = <String, Track>{};
+
+  static Future<void> _loadWorked() => _workedLoad ??= () async {
+    try {
+      final saved = await Store.read('standins');
+      if (saved is Map) {
+        for (final e in saved.entries) {
+          try {
+            _worked['${e.key}'] = Track.fromJson(
+              Map<String, dynamic>.from(e.value as Map),
+            );
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }();
+
+  static void _saveWorked() {
+    // The newest few hundred are plenty.
+    while (_worked.length > 400) {
+      _worked.remove(_worked.keys.first);
+    }
+    Store.write('standins', {
+      for (final e in _worked.entries) e.key: e.value.toJson(),
+    });
+  }
+
+  static Future<ResolvedAudio> _rememberedFirst(Track t) async {
+    final e = t.endpoint!;
+    await _loadWorked();
+    final known = _worked[e];
+    if (known != null) {
+      try {
+        final found = await _resolve(known, null, false);
+        _picked[e] = known;
+        return found;
+      } catch (err) {
+        // It no longer plays either: forget it and look again.
+        debugPrint('muse: remembered stand-in failed: $err');
+        _worked.remove(e);
+        _saveWorked();
+      }
+    }
+    _picked.remove(e);
+    return _resolve(t);
+  }
+
+  /// Whether [t] is starting from the stand-in remembered for it.
+  static bool fromMemory(Track t) {
+    final e = t.endpoint;
+    final p = e == null ? null : _picked[e];
+    return p != null && _worked[e]?.endpoint == p.endpoint;
+  }
+
+  /// Playback of [t] got going: if it came from a stand-in, use that one from
+  /// now on. Nothing is written when its own service played it.
+  static void playedWell(Track t) {
+    final e = t.endpoint;
+    if (e == null) return;
+    final p = _picked[e];
+    if (p == null) return;
+    if (_worked[e]?.endpoint == p.endpoint) return;
+    _worked
+      ..remove(e)
+      ..[e] = p;
+    _saveWorked();
+  }
+
+  /// The source chosen for [t] failed for good: do not start from it again.
+  static void playedBadly(Track t) {
+    final e = t.endpoint;
+    if (e == null) return;
+    final p = _picked.remove(e);
+    if (p != null && _worked[e]?.endpoint == p.endpoint) {
+      _worked.remove(e);
+      _saveWorked();
+    }
+  }
+
+  /// A re-upload names the channel as the artist and puts «Artist - Title»
+  /// in the title: the song as it would be credited, for matching.
+  @visibleForTesting
+  static Track asCredited(Track t) {
+    final bare = t.title.replaceAll(RegExp(r'[(\[][^)\]]*[)\]]'), ' ');
+    final dash = bare.indexOf(' - ');
+    if (dash <= 0) return t;
+    final left = bare.substring(0, dash).trim();
+    var right = bare.substring(dash + 3).trim();
+    final lead = spelling(t.artist.split(',').first);
+    if (left.isEmpty ||
+        right.isEmpty ||
+        (lead.isNotEmpty && spelling(left).contains(lead)) ||
+        _changed(right, '')) {
+      return t;
+    }
+    right = right.split(' // ').first.split(' | ').first.trim();
+    return Track(
+      t.id,
+      right,
+      left,
+      t.genre,
+      t.seconds,
+      t.cover,
+      art: t.art,
+      endpoint: t.endpoint,
+      format: t.format,
+      provider: t.provider,
+    );
+  }
+
+  /// What to search other services with: the artist and the bare title,
+  /// without «(Official Video)» and the like.
+  static String _query(Track t) {
+    final artist = t.artist
+        .split(RegExp(r',| & | feat\.? ', caseSensitive: false))
+        .first
+        .trim();
+    var title = t.title.replaceAll(RegExp(r'[(\[][^)\]]*[)\]]'), ' ');
+    // «Artist - Title» uploads.
+    final dash = title.indexOf(' - ');
+    if (dash > 0 &&
+        spelling(title.substring(0, dash)).contains(spelling(artist))) {
+      title = title.substring(dash + 3);
+    }
+    title = title.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return artist.isEmpty ? title : '$artist $title';
   }
 
   @visibleForTesting
@@ -878,9 +1016,13 @@ class Streaming {
   /// stand-in that fails as well leads to the next one.
   static Future<ResolvedAudio> alternative(Track t, Set<String> tried) =>
       _alternate(t, tried).timeout(const Duration(seconds: 30));
-  static Future<ResolvedAudio> _alternate(Track t, Set<String> tried) async {
-    final q = '${t.artist.split(',').first} ${t.title}';
+  static Future<ResolvedAudio> _alternate(Track own, Set<String> tried) async {
+    // Matching goes by the song as credited; services and memory by its own.
+    final t = asCredited(own);
+    final q = _query(t);
     Object? last;
+    // What every service offered, for the softer second pass.
+    final offered = <(String, Track)>[];
     for (final s in standIns(t, tried)) {
       tried.add(s);
       try {
@@ -890,30 +1032,57 @@ class Streaming {
           'YouTube' => youtubeSearch(q),
           _ => soundcloudSearch(q),
         }.timeout(const Duration(seconds: 10));
-        final match = verifiedMatch(t, [
+        final open = [
           for (final c in found)
             if (!c.locked) c,
-        ]);
+        ];
+        offered.addAll([for (final c in open) (s, c)]);
+        final match =
+            verifiedMatch(t, open) ??
+            (t.seconds <= 0 ? matchWithoutLength(t, open) : null);
         if (match == null) continue;
-        if (s == 'Яндекс Музыка') {
-          final url = await Accounts.instance.yandexUrl(
-            match.endpoint!.substring(3),
-            seconds: match.seconds,
-          );
-          return (
-            url: url,
-            hls: false,
-            info: (provider: 'Яндекс Музыка', format: _yaFormat(url)),
-          );
-        }
-        if (s == 'ВК') return await _vkAudio(match.endpoint!);
-        return await _resolve(match, null, false);
+        return await _from(t, s, match);
       } catch (e) {
         debugPrint('muse: no stand-in from $s: $e');
         last = e;
       }
     }
+    // Nothing passed the strict check: the same title of about the same
+    // length, wherever it is, rather than silence. Remixes and covers are
+    // still left out.
+    final loose = t.seconds > 0
+        ? sameSong(t, [for (final o in offered) o.$2])
+        : null;
+    if (loose != null) {
+      final s = offered.firstWhere((o) => identical(o.$2, loose)).$1;
+      try {
+        return await _from(t, s, loose);
+      } catch (e) {
+        last = e;
+      }
+    }
     throw last ?? const HttpException('No matching recording');
+  }
+
+  static Future<ResolvedAudio> _from(Track t, String s, Track match) async {
+    final ResolvedAudio found;
+    if (s == 'Яндекс Музыка') {
+      final url = await Accounts.instance.yandexUrl(
+        match.endpoint!.substring(3),
+        seconds: match.seconds,
+      );
+      found = (
+        url: url,
+        hls: false,
+        info: (provider: 'Яндекс Музыка', format: _yaFormat(url)),
+      );
+    } else if (s == 'ВК') {
+      found = await _vkAudio(match.endpoint!);
+    } else {
+      found = await _resolve(match, null, false);
+    }
+    if (t.endpoint != null) _picked[t.endpoint!] = match;
+    return found;
   }
 
   static Future<ResolvedAudio> _vkAudio(String endpoint) async {
@@ -980,7 +1149,9 @@ class Streaming {
           debugPrint('muse: no stand-in: $none');
           throw refused;
         }
-        return _resolve(other, quality);
+        final found = await _resolve(other, quality, false);
+        if (quality == null) _picked[e] = other;
+        return found;
       }
     }
     // Yandex's own audio when the account can have it; otherwise the same
@@ -1011,7 +1182,10 @@ class Streaming {
         e.startsWith('vk:') ||
         e.startsWith('sp:') ||
         e.contains('audius.co/')) {
-      return _resolve(await _match(t), quality);
+      final other = await _match(t);
+      final found = await _resolve(other, quality, false);
+      if (quality == null) _picked[e] = other;
+      return found;
     }
     if (!e.startsWith('http')) {
       throw const HttpException('source not available in this build');
@@ -1079,7 +1253,8 @@ class Streaming {
   /// not a live recording.
   static final _altered = RegExp(
     r'\b(remix|cover|sped|slowed|nightcore|karaoke|instrumental|live|8d|'
-    r'reverb|mashup|remake|version)\b',
+    r'reverb|mashup|remake|version|bootleg|flip|rework|vip|acoustic|'
+    r'bass boosted)\b',
   );
 
   static bool _changed(String title, String asked) => _altered
@@ -1169,8 +1344,9 @@ class Streaming {
   }
 
   /// A playable recording of a Spotify track: same song, closest length.
-  static Future<Track> _match(Track t, {bool withYoutube = true}) async {
-    final query = '${t.artist.split(',').first} ${t.title}';
+  static Future<Track> _match(Track own, {bool withYoutube = true}) async {
+    final t = asCredited(own);
+    final query = _query(t);
     final found = [
       for (final l in await Future.wait([
         if (youtubeEnabled && withYoutube) youtubeSearch(query),
@@ -1178,7 +1354,9 @@ class Streaming {
       ]))
         ...l.where((c) => !c.locked),
     ];
-    final best = verifiedMatch(t, found);
+    final best =
+        verifiedMatch(t, found) ??
+        (t.seconds <= 0 ? matchWithoutLength(t, found) : null);
     // Better to say nothing was found than to play a different song.
     if (best == null) throw HttpException('no match for $query');
     return best;

@@ -24,6 +24,14 @@ def files():
                 and 'ephemeral' not in p.parts and 'Pods' not in p.parts
                 and 'xcuserdata' not in p.parts):
                 yield p
+    # Muse for PC: the Rust crate, without its build folder.
+    for name in ['desktop/Cargo.toml','desktop/Cargo.lock','desktop/build.rs','desktop/.gitignore']:
+        if Path(name).is_file():
+            yield Path(name)
+    for folder in ['desktop/src','desktop/assets']:
+        for p in sorted(Path(folder).rglob('*')):
+            if p.is_file() and not p.is_symlink():
+                yield p
     for folder in ['lib','test','assets','shaders','android/app/src','android/gradle/wrapper']:
         for p in sorted(Path(folder).rglob('*')):
             if (p.is_file() and not p.is_symlink() and p.name != 'GeneratedPluginRegistrant.java'
