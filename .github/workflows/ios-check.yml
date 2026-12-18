@@ -1,0 +1,54 @@
+name: iOS check
+
+# Starts Muse on an iPhone simulator and checks the native channels, TLS and
+# both stream sources. Every step is a CHECK line in the log.
+on:
+  workflow_dispatch:
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+
+      - name: Simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          for rt in sorted(d, reverse=True):
+              if 'iOS' not in rt: continue
+              for x in d[rt]:
+                  if x['name'].startswith('iPhone'):
+                      print(x['udid']); sys.exit()")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Check
+        run: |
+          flutter pub get
+          set +e
+          flutter test integration_test/ios_check_test.dart -d "$UDID" \
+            --dart-define=MUSE_YT=true > check.log 2>&1
+          code=$?
+          grep "CHECK " check.log
+          tail -40 check.log
+          exit $code
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-check-log
+          path: check.log
+          if-no-files-found: ignore
