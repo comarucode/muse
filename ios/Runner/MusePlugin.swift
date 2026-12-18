@@ -14,6 +14,7 @@ final class MusePlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
   private var accounts: AccountsChannel?
   private var listen: ListenChannel?
   private var output: OutputChannel?
+  private var net: NetChannel?
   private var shortcut: FlutterMethodChannel?
   private var opener: FlutterMethodChannel?
 
@@ -34,6 +35,7 @@ final class MusePlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
     plugin.accounts = AccountsChannel(messenger: messenger, host: host)
     plugin.listen = ListenChannel(messenger: messenger)
     plugin.output = OutputChannel(messenger: messenger, host: host)
+    plugin.net = NetChannel(messenger: messenger)
 
     let shortcut = FlutterMethodChannel(name: "muse/shortcut", binaryMessenger: messenger)
     shortcut.setMethodCallHandler { [weak plugin] call, result in

@@ -3,6 +3,7 @@ import 'home_widgets.dart';
 import 'downloads.dart';
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import 'art.dart';
 import 'cover.dart';
+import 'native_http.dart';
 import 'store.dart';
 import 'taste.dart';
 import 'orb.dart';
@@ -40,6 +42,8 @@ class MuseBinding extends WidgetsFlutterBinding {
 Future<void> main() async {
   MuseBinding();
   WidgetsFlutterBinding.ensureInitialized();
+  // The iPhone's own networking for every request (lib/native_http.dart).
+  if (Platform.isIOS) HttpOverrides.global = NativeHttpOverrides();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   // Colours, fonts and icons of the user's theme, before anything is drawn.

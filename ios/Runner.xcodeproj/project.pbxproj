@@ -28,6 +28,7 @@
 		B14635F5F6D55AF0351529EB /* MuseDeck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41ED3EBC2562CF2B4212246F /* MuseDeck.swift */; };
 		D2E18D3110477D525F929F0A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0283AF56CACF9AB758026960 /* Foundation.framework */; };
 		EA9385D4F9E3BD548EC97592 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D84F079C59AA83517F2DD7B0 /* WidgetKit.framework */; };
+		EE210A1F46CD08A0A197AE15 /* NetChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F78338718C3E9394A02DD8 /* NetChannel.swift */; };
 		FD952BCFED01A4A43B550CF4 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 487AA012B30133558B61AF5A /* SwiftUI.framework */; };
 		FE87BAB603746941430C4E0E /* ShareChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7ADF2C5579F618022B6B355 /* ShareChannel.swift */; };
 /* End PBXBuildFile section */
@@ -103,6 +104,7 @@
 		A9978D136D71B278FB934257 /* MuseDeck.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MuseDeck.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B09C422D1FDA0435DD6E5E4E /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C61657576673B42F03C7381C /* MusePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MusePlugin.swift; sourceTree = "<group>"; };
+		D3F78338718C3E9394A02DD8 /* NetChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetChannel.swift; sourceTree = "<group>"; };
 		D84F079C59AA83517F2DD7B0 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		E2F605F3CF6262E0C4336607 /* DeckPress.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeckPress.swift; sourceTree = "<group>"; };
 		F7ADF2C5579F618022B6B355 /* ShareChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareChannel.swift; sourceTree = "<group>"; };
@@ -201,6 +203,7 @@
 				FD931E5D9789F973D353C0A1 /* OutputChannel.swift */,
 				162F59C346051DB13FD74315 /* DeviceStatus.swift */,
 				7B5C07549AAEA683E090D155 /* Runner.entitlements */,
+				D3F78338718C3E9394A02DD8 /* NetChannel.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -418,6 +421,7 @@
 				8D6FE8888E766CBB87422BAE /* OutputChannel.swift in Sources */,
 				9E247F64575AD703B845B8F0 /* DeviceStatus.swift in Sources */,
 				7462D4E236CDD5E878A6F0F8 /* DeckPress.swift in Sources */,
+				EE210A1F46CD08A0A197AE15 /* NetChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -599,7 +603,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = MuseDeck/MuseDeck.entitlements;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				ENABLE_BITCODE = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = MuseDeck/Info.plist;
@@ -609,7 +613,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.16.1;
+				MARKETING_VERSION = 1.16.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.muse.muse.MuseDeck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -793,7 +797,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = MuseDeck/MuseDeck.entitlements;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				ENABLE_BITCODE = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = MuseDeck/Info.plist;
@@ -803,7 +807,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.16.1;
+				MARKETING_VERSION = 1.16.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.muse.muse.MuseDeck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -822,7 +826,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = MuseDeck/MuseDeck.entitlements;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				ENABLE_BITCODE = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = MuseDeck/Info.plist;
@@ -832,7 +836,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.16.1;
+				MARKETING_VERSION = 1.16.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.muse.muse.MuseDeck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

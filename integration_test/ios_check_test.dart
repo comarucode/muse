@@ -1,6 +1,7 @@
 // Runs inside the real app on an iPhone simulator (GitHub Actions, workflow
 // «iOS check»): the native channels, the network and both stream sources,
 // with every step written to the log as CHECK lines.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:muse/data.dart';
+import 'package:muse/native_http.dart';
 import 'package:muse/store.dart';
 import 'package:muse/streaming.dart';
 import 'package:muse/youtube_direct.dart';
@@ -51,7 +53,10 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('iPhone check', (t) async {
+    // Exactly as the app starts on an iPhone: URLSession for every request.
+    HttpOverrides.global = NativeHttpOverrides();
     await t.runAsync(() async {
+      report('http client', HttpClient().runtimeType);
       report(
         'platform',
         '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
@@ -102,6 +107,26 @@ void main() {
       ]) {
         await step('tls $host', () => head(host));
       }
+
+      await step('big download', () async {
+        final c = HttpClient();
+        final req = await c.getUrl(
+          Uri.parse('https://speed.cloudflare.com/__down?bytes=3000000'),
+        );
+        final res = await req.close();
+        var n = 0;
+        await for (final piece in res) {
+          n += piece.length;
+        }
+        return 'HTTP ${res.statusCode} · $n bytes';
+      });
+      await step('gzip json', () async {
+        final c = HttpClient();
+        final req = await c.getUrl(Uri.parse('https://httpbin.org/gzip'));
+        final res = await req.close();
+        final text = await res.transform(utf8.decoder).join();
+        return 'HTTP ${res.statusCode} · ${jsonDecode(text)['gzipped']}';
+      });
 
       // SoundCloud, the way the player does it.
       List<Track> found = const [];
