@@ -24,6 +24,14 @@ class MainActivity : AudioServiceActivity() {
         // Comes from src/personal or src/store, chosen in build.gradle.kts.
         registerServices(this, flutterEngine.dartExecutor.binaryMessenger)
         Output.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        Listen.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        shortcut = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muse/shortcut").also {
+            it.setMethodCallHandler { call, result ->
+                if (call.method != "pending") return@setMethodCallHandler result.notImplemented()
+                result.success(recognize)
+                recognize = false
+            }
+        }
         val share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muse/share")
         share
             .setMethodCallHandler { call, result ->
@@ -100,11 +108,35 @@ class MainActivity : AudioServiceActivity() {
             }
     }
 
+    private var shortcut: MethodChannel? = null
+    private var recognize = false
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == RECOGNIZE) shortcut?.invokeMethod("recognize", null)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (!Listen.answered(requestCode, grantResults)) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        }
+    }
+
+    override fun onDestroy() {
+        Listen.stop()
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        recognize = savedInstanceState == null && intent?.action == RECOGNIZE
         // Android 13+: the media notification needs this permission.
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
+    }
+
+    companion object {
+        const val RECOGNIZE = "dev.muse.muse.RECOGNIZE"
     }
 }

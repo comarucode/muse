@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recognize_short">Что играет</string>
+    <string name="recognize_long">Узнать песню</string>
+</resources>

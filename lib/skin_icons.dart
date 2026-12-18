@@ -184,6 +184,13 @@ const appIcons = <AppIcon>[
   ),
   AppIcon('search', CupertinoIcons.search, 'Поиск', 'Навигация', 'search'),
   AppIcon(
+    'recognize',
+    CupertinoIcons.waveform,
+    'Что играет',
+    'Навигация',
+    'graphic_eq',
+  ),
+  AppIcon(
     'library',
     CupertinoIcons.square_stack,
     'Медиатека',
@@ -536,6 +543,7 @@ const _modern = <String, (String, String)>{
   'home': ('house', 'house'),
   'home_fill': ('house', 'house'),
   'search': ('magnifyingGlass', 'search'),
+  'recognize': ('waveform', 'audioLines'),
   'library': ('vinylRecord', 'libraryBig'),
   'library_fill': ('vinylRecord', 'libraryBig'),
   'back': ('caretLeft', 'chevronLeft'),

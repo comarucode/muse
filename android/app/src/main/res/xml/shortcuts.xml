@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="recognize"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_recognize"
+        android:shortcutShortLabel="@string/recognize_short"
+        android:shortcutLongLabel="@string/recognize_long">
+        <intent
+            android:action="dev.muse.muse.RECOGNIZE"
+            android:targetPackage="dev.muse.muse"
+            android:targetClass="dev.muse.muse.MainActivity"/>
+    </shortcut>
+</shortcuts>

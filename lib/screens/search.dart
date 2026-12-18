@@ -4,11 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'recognize_sheet.dart' show showRecognize;
+
 import '../data.dart';
 import '../glass.dart';
 import '../motion.dart';
 import '../store.dart';
 import '../streaming.dart';
+import '../skin_icons.dart' show SkinGlyph, iconPaint;
 import '../theme.dart';
 import '../widgets.dart';
 import 'sources.dart';
@@ -459,7 +462,22 @@ class _SearchScreenState extends State<SearchScreen> {
                         : MIcon(CupertinoIcons.search, size: 20, color: dim),
                   ),
                   suffixIcon: q.isEmpty
-                      ? null
+                      ? IconButton(
+                          tooltip: 'Что играет',
+                          onPressed: () => showRecognize(
+                            context,
+                            onSearch: (text) {
+                              _field.text = text;
+                              _changed(text);
+                            },
+                          ),
+                          icon: SkinGlyph(
+                            id: 'recognize',
+                            original: CupertinoIcons.waveform,
+                            size: 21,
+                            color: iconPaint('recognize', dim),
+                          ),
+                        )
                       : IconButton(
                           tooltip: 'Очистить',
                           onPressed: () {

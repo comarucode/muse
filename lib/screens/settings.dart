@@ -331,10 +331,18 @@ class _Borrowed extends StatelessWidget {
     ),
     ('Сдвиг текста', 'Поправка для каждой песни. Идея RxPlaya'),
     (
+      'Что играет',
+      'Песню узнаёт Shazam. Отпечаток звука Muse считает сама, по открытому '
+          'описанию формата',
+    ),
+    (
       'Тексты песен',
       'LRCLIB, BetterLyrics, LyricsPlus (YouLy+), Unison и Яндекс Музыка',
     ),
-    ('Музыка', 'YouTube Music, SoundCloud, Яндекс Музыка и Internet Archive'),
+    (
+      'Музыка',
+      'YouTube Music, SoundCloud, Яндекс Музыка, ВКонтакте и Internet Archive',
+    ),
     ('Источники музыки', 'Подход к ним — от RxPlaya и Liner'),
   ];
 
@@ -617,9 +625,7 @@ class _SourcesSettingsState extends State<SourcesSettings> {
                           style: type(
                             15,
                             weight: 650,
-                            color: Accounts.instance.connected(s)
-                                ? dim
-                                : white,
+                            color: Accounts.instance.connected(s) ? dim : white,
                           ),
                         ),
                   onTap: () => _flip(s),

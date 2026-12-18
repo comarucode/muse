@@ -14,6 +14,7 @@ import 'player.dart';
 import 'screens/home.dart';
 import 'screens/library.dart';
 import 'screens/now_playing.dart';
+import 'screens/recognize_sheet.dart' show showRecognize;
 import 'screens/search.dart';
 import 'theme.dart';
 
@@ -30,6 +31,29 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   late int _tab = widget.initialTab;
   int _dir = 1;
+
+  static const _shortcut = MethodChannel('muse/shortcut');
+
+  @override
+  void initState() {
+    super.initState();
+    // «Что играет» from the launcher icon: now, or when the app was closed.
+    _shortcut.setMethodCallHandler((call) async {
+      if (call.method == 'recognize') _recognize();
+      return null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (await _shortcut.invokeMethod<bool>('pending') == true) _recognize();
+      } catch (_) {}
+    });
+  }
+
+  void _recognize() {
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    showRecognize(context);
+  }
 
   @override
   Widget build(BuildContext context) {
