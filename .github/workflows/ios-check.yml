@@ -7,6 +7,10 @@ on:
 
 jobs:
   simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        ios: [oldest, newest]
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -26,12 +30,17 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
           d=json.load(sys.stdin)['devices']
-          for rt in sorted(d, reverse=True):
+          import re
+          def ver(rt):
+              return [int(x) for x in re.findall(r'\d+', rt.split('iOS')[-1])]
+          rts = sorted([r for r in d if 'iOS' in r and d[r]], key=ver, reverse='${{ matrix.ios }}' == 'newest')
+          for rt in rts:
               if 'iOS' not in rt: continue
               for x in d[rt]:
                   if x['name'].startswith('iPhone'):
                       print(x['udid']); sys.exit()")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list runtimes
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
@@ -49,6 +58,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-check-log
+          name: ios-check-log-${{ matrix.ios }}
           path: check.log
           if-no-files-found: ignore
