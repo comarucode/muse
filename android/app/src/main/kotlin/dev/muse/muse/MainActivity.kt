@@ -14,7 +14,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (!WavePhoto.result(this, requestCode, resultCode, data) &&
-            !AudioImport.result(this, requestCode, resultCode, data)) {
+            !AudioImport.result(this, requestCode, resultCode, data) &&
+            !PlaylistFile.result(this, requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data)
         }
     }
@@ -44,6 +45,10 @@ class MainActivity : AudioServiceActivity() {
                     AudioImport.pick(this, dir, video, { done, total, percent ->
                         share.invokeMethod("importProgress", listOf(done, total, percent))
                     }) { result.success(it) }
+                    return@setMethodCallHandler
+                }
+                if (call.method == "playlistFile") {
+                    PlaylistFile.pick(this) { result.success(it) }
                     return@setMethodCallHandler
                 }
                 if (call.method == "wavePhoto") {
