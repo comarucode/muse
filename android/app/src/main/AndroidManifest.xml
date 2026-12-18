@@ -29,7 +29,52 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- Playlist files: Muse's own type, as other apps pass it on. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/vnd.muse.playlist"/>
+            </intent-filter>
+            <!-- Files whose type the phone does not know (.muse, .dotifyplaylist)
+                 arrive as octet-stream or JSON; Muse checks what is inside. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="application/json"/>
+            </intent-filter>
+            <!-- File managers that pass a path: by extension. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="file"/>
+                <data android:scheme="content"/>
+                <data android:host="*"/>
+                <data android:mimeType="*/*"/>
+                <data android:pathPattern=".*\\.muse"/>
+                <data android:pathPattern=".*\\..*\\.muse"/>
+                <data android:pathPattern=".*\\..*\\..*\\.muse"/>
+                <data android:pathPattern=".*\\.dotifyplaylist"/>
+            </intent-filter>
+            <!-- «Поделиться» → Muse from a messenger or a file manager. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/vnd.muse.playlist"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="application/json"/>
+            </intent-filter>
         </activity>
+        <provider
+            android:name="dev.muse.muse.SharedFiles"
+            android:authorities="dev.muse.muse.files"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
         <!-- Launcher icon "classic": one alias is enabled at a time (Оформление). -->
         <activity-alias
             android:name=".IconClassic"

@@ -1,8 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-
 import 'yandex_import.dart';
 
 /// A playlist file saved by Dotify («В файл» in a playlist's menu): a
@@ -10,33 +7,6 @@ import 'yandex_import.dart';
 /// a cover and the tracks with their names, artists and lengths. Muse reads
 /// those and finds each song in its own sources, as with a Spotify link.
 class DotifyFile {
-  static const _channel = MethodChannel('muse/share');
-
-  /// The system picker, replaceable in tests: the file's text, null when
-  /// the user backed out, `big` or `error` when it could not be read.
-  @visibleForTesting
-  static Future<Object?> Function() choose = _choose;
-
-  static Future<Object?> _choose() async {
-    try {
-      final answer = await _channel.invokeMethod<Object>('playlistFile');
-      if (answer is Map) return '${answer['text'] ?? ''}';
-      return answer == null ? null : '$answer';
-    } on PlatformException catch (e) {
-      debugPrint('dotify file: $e');
-      return 'error';
-    }
-  }
-
-  /// Lets the user pick a file and reads it. Null when they backed out.
-  static Future<YandexList?> pick() async {
-    final got = await choose();
-    if (got == null) return null;
-    if (got is! String || got == 'error') throw const DotifyError.unreadable();
-    if (got == 'big') throw const DotifyError.big();
-    return read(got);
-  }
-
   /// The playlist in [text]. Takes the file as Dotify writes it, a bare list
   /// of tracks, and a `{playlists: [...]}` wrapper with every list joined.
   static YandexList read(String text) {
@@ -135,8 +105,8 @@ class DotifyError implements Exception {
   const DotifyError._(this.message);
   const DotifyError.notPlaylist()
     : this._(
-        'Это не плейлист Dotify. Нужен файл .dotifyplaylist — '
-        'в Dotify: меню плейлиста → «В файл»',
+        'Это не плейлист. Muse открывает свои файлы .muse и плейлисты '
+        'Dotify (.dotifyplaylist)',
       );
   const DotifyError.empty() : this._('В файле нет треков');
   const DotifyError.big() : this._('Файл больше 16 МБ — это не плейлист');

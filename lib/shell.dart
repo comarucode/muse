@@ -11,6 +11,7 @@ import 'data.dart';
 import 'glass.dart';
 import 'motion.dart';
 import 'player.dart';
+import 'screens/shared_playlist.dart' show openIncomingFile;
 import 'screens/home.dart';
 import 'screens/library.dart';
 import 'screens/now_playing.dart';
@@ -33,6 +34,7 @@ class _ShellState extends State<Shell> {
   int _dir = 1;
 
   static const _shortcut = MethodChannel('muse/shortcut');
+  static const _open = MethodChannel('muse/open');
 
   @override
   void initState() {
@@ -42,11 +44,29 @@ class _ShellState extends State<Shell> {
       if (call.method == 'recognize') _recognize();
       return null;
     });
+    // A playlist file opened in Muse from another app: now, or at start.
+    _open.setMethodCallHandler((call) async {
+      if (call.method == 'ready') _takeFile();
+      return null;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         if (await _shortcut.invokeMethod<bool>('pending') == true) _recognize();
       } catch (_) {}
+      _takeFile();
     });
+  }
+
+  Future<void> _takeFile() async {
+    Object? got;
+    try {
+      got = await _open.invokeMethod<Object>('pending');
+    } catch (_) {
+      return;
+    }
+    if (got == null || !mounted) return;
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    await openIncomingFile(context, got);
   }
 
   void _recognize() {

@@ -25,6 +25,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'actions.dart';
 import 'settings.dart';
+import 'shared_playlist.dart' show showSharePlaylist;
 
 part 'artist.dart';
 
@@ -759,12 +760,34 @@ class _PlaylistPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (own != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (p.tracks.isNotEmpty)
+                        Tooltip(
+                          message: 'Поделиться',
+                          excludeFromSemantics: true,
+                          child: Semantics(
+                            button: true,
+                            label: 'Поделиться',
+                            child: Pressable(
+                              depth: 0.16,
+                              onTap: () =>
+                                  showSharePlaylist(context, p.title, p.tracks),
+                              child: SizedBox.square(
+                                dimension: 44,
+                                child: MIcon(
+                                  CupertinoIcons.share,
+                                  size: 21,
+                                  color: dim,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (own != null) ...[
                         TextButton(
                           onPressed: () async {
                             final name = await askName(context, p.title);
@@ -795,8 +818,9 @@ class _PlaylistPage extends StatelessWidget {
                           child: Text('Удалить', style: type(14, color: dim)),
                         ),
                       ],
-                    ),
+                    ],
                   ),
+                ),
               ],
             ),
             const SizedBox(height: 6),

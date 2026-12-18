@@ -33,6 +33,13 @@ class MainActivity : AudioServiceActivity() {
                 recognize = false
             }
         }
+        opener = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muse/open").also {
+            it.setMethodCallHandler { call, result ->
+                if (call.method != "pending") return@setMethodCallHandler result.notImplemented()
+                result.success(opened)
+                opened = null
+            }
+        }
         val share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "muse/share")
         share
             .setMethodCallHandler { call, result ->
@@ -49,6 +56,14 @@ class MainActivity : AudioServiceActivity() {
                 }
                 if (call.method == "playlistFile") {
                     PlaylistFile.pick(this) { result.success(it) }
+                    return@setMethodCallHandler
+                }
+                if (call.method == "playlistSave" || call.method == "playlistShare") {
+                    val args = call.arguments as Map<*, *>
+                    val name = args["name"] as String
+                    val text = args["text"] as String
+                    if (call.method == "playlistSave") PlaylistFile.save(this, name, text) { result.success(it) }
+                    else PlaylistFile.share(this, name, text) { result.success(it) }
                     return@setMethodCallHandler
                 }
                 if (call.method == "wavePhoto") {
@@ -114,11 +129,24 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private var shortcut: MethodChannel? = null
+    private var opener: MethodChannel? = null
+
+    /** A playlist file another app opened in Muse, read and waiting for Dart. */
+    private var opened: Any? = null
+
+    private fun takeFile(intent: Intent?) {
+        val uri = PlaylistFile.incoming(intent) ?: return
+        PlaylistFile.read(this, uri) {
+            opened = it
+            opener?.invokeMethod("ready", null)
+        }
+    }
     private var recognize = false
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == RECOGNIZE) shortcut?.invokeMethod("recognize", null)
+        takeFile(intent)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -135,6 +163,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         recognize = savedInstanceState == null && intent?.action == RECOGNIZE
+        if (savedInstanceState == null) takeFile(intent)
         // Android 13+: the media notification needs this permission.
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)

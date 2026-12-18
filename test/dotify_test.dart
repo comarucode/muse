@@ -11,7 +11,8 @@ import 'package:muse/downloads.dart';
 import 'package:muse/player.dart';
 import 'package:muse/playlists.dart';
 import 'package:muse/screens/library.dart';
-import 'package:muse/screens/link_import.dart';
+import 'package:muse/playlist_file.dart';
+import 'package:muse/screens/shared_playlist.dart';
 import 'package:muse/store.dart';
 import 'package:muse/yandex_import.dart';
 
@@ -174,24 +175,27 @@ void main() {
       return 'opened';
     }
 
-    expect(why('PK\u0003\u0004 not json'), contains('не плейлист Dotify'));
-    expect(why('{"theme": "dark"}'), contains('не плейлист Dotify'));
+    expect(why('PK\u0003\u0004 not json'), contains('Это не плейлист'));
+    expect(why('{"theme": "dark"}'), contains('Это не плейлист'));
     expect(why('{"title": "Пусто", "tracks": []}'), 'В файле нет треков');
   });
 
   test('the picker: backing out, a big file, a broken one', () async {
-    addTearDown(() => DotifyFile.choose = () async => null);
-    DotifyFile.choose = () async => null;
-    expect(await DotifyFile.pick(), isNull);
-    DotifyFile.choose = () async => 'big';
-    expect(DotifyFile.pick(), throwsA(isA<DotifyError>()));
-    DotifyFile.choose = () async => 'error';
-    expect(DotifyFile.pick(), throwsA(isA<DotifyError>()));
-    DotifyFile.choose = () async => exported();
-    expect((await DotifyFile.pick())!.tracks, hasLength(3));
+    addTearDown(() => MuseFile.native = (_, _) async => null);
+    Future<YandexList?> pick(Object? answer) {
+      MuseFile.native = (_, _) async => answer;
+      return MuseFile.pick();
+    }
+
+    expect(await pick(null), isNull);
+    expect(pick('big'), throwsA(isA<DotifyError>()));
+    expect(pick('error'), throwsA(isA<DotifyError>()));
+    expect((await pick({'text': exported()}))!.tracks, hasLength(3));
   });
 
-  testWidgets('Импорт → Плейлист из Dotify → a new playlist', (t) async {
+  testWidgets('Импорт → Плейлист из файла (Dotify) → a new playlist', (
+    t,
+  ) async {
     final dir = await t.runAsync(
       () => Directory.systemTemp.createTemp('muse-dotify'),
     );
@@ -214,9 +218,10 @@ void main() {
     await t.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => t.binding.setSurfaceSize(null));
     // Covers off: pictures from the network need a cache the test lacks.
-    DotifyFile.choose = () async =>
-        exported().replaceAll('https://i.scdn.co', 'data:');
-    addTearDown(() => DotifyFile.choose = () async => null);
+    MuseFile.native = (method, _) async => {
+      'text': exported().replaceAll('https://i.scdn.co', 'data:'),
+    };
+    addTearDown(() => MuseFile.native = (_, _) async => null);
     YandexImport.search = (q) async => [
       if (q.contains('Кино')) source(2, 'Группа крови', 'Кино', 288),
       if (q.contains('Земфира')) source(3, 'Искала', 'Земфира', 236),
@@ -236,8 +241,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Своя музыка'));
     await t.pumpAndSettle();
-    expect(find.text('Плейлист из Dotify'), findsOneWidget);
-    await t.tap(find.text('Плейлист из Dotify'));
+    expect(find.text('Плейлист из файла'), findsOneWidget);
+    await t.tap(find.text('Плейлист из файла'));
     for (var i = 0; i < 20; i++) {
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -245,27 +250,24 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     await t.pumpAndSettle();
-    expect(find.byType(YandexImportScreen), findsOneWidget);
+    expect(find.byType(SharedPlaylistScreen), findsOneWidget);
     expect(find.text('Ночная дорога'), findsOneWidget);
-    expect(find.text('Dotify · 3 трека'), findsOneWidget);
-    expect(
-      find.text('Нашлось 2 из 3 · нажмите, чтобы убрать лишнее'),
-      findsOneWidget,
-    );
+    expect(find.text('Из файла  ·  3 трека  ·  12 мин'), findsOneWidget);
+    expect(find.textContaining('Не нашлось: 1'), findsOneWidget);
+    await t.drag(find.byType(ListView).last, const Offset(0, -500));
+    await t.pumpAndSettle();
     expect(find.text('Сплин · не нашлось'), findsOneWidget);
-    // No link step behind it: the corner closes.
-    expect(find.byTooltip('Закрыть'), findsOneWidget);
-
-    await t.tap(find.text('Дальше · 2 трека'));
-    await t.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Ночная дорога'), findsOneWidget);
-    await t.tap(find.text('Готово'));
+    await t.drag(find.byType(ListView).last, const Offset(0, 800));
     await t.pumpAndSettle();
 
-    expect(find.byType(YandexImportScreen), findsNothing);
+    await t.tap(find.text('Добавить плейлист'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(SharedPlaylistScreen), findsNothing);
     final made = Playlists.instance.all.firstWhere(
       (p) => p.name == 'Ночная дорога',
     );
     expect(made.tracks.map((e) => e.title), ['Группа крови', 'Искала']);
+    expect(find.text('Добавлено 2 трека в «Ночная дорога»'), findsOneWidget);
   });
 }

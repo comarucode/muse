@@ -17,7 +17,8 @@ import '../streaming.dart' show Streaming;
 import '../theme.dart';
 import 'actions.dart' show showMuseSheet;
 import 'library.dart' show Mosaic, openOwnPlaylist;
-import 'link_import.dart' show startDotifyImport, startYandexImport;
+import 'link_import.dart' show startYandexImport;
+import 'shared_playlist.dart' show startFileImport;
 
 String tracksWord(int n) {
   final ten = n % 10, hundred = n % 100;
@@ -227,8 +228,8 @@ Future<void> chooseImport(BuildContext context) {
             (
               6,
               CupertinoIcons.doc_text,
-              'Плейлист из Dotify',
-              'Файл .dotifyplaylist — в Dotify: меню плейлиста → «В файл»',
+              'Плейлист из файла',
+              'Файл Muse (.muse) или Dotify (.dotifyplaylist)',
             ),
             for (final (i, service, title) in [
               (3, Service.yandex, 'Мне нравится из Яндекса'),
@@ -245,7 +246,7 @@ Future<void> chooseImport(BuildContext context) {
               onTap: () {
                 Navigator.pop(sheet);
                 if (kind == 6) {
-                  startDotifyImport(context);
+                  startFileImport(context);
                 } else if (kind >= 2) {
                   startYandexImport(
                     context,

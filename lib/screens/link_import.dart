@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 
 import '../accounts.dart' show Service;
 import '../data.dart';
-import '../dotify_import.dart';
 import '../motion.dart';
 import '../theme.dart';
 import '../streaming.dart' show Source, audioInfo;
@@ -12,19 +11,14 @@ import '../yandex_import.dart';
 import 'import_flow.dart';
 
 /// Opens the link import and reports where the tracks went.
-Future<void> startYandexImport(
-  BuildContext context, {
-  Service? liked,
-  YandexList? file,
-}) async {
+Future<void> startYandexImport(BuildContext context, {Service? liked}) async {
   Haptics.mediumImpact();
   final result = await Navigator.of(context, rootNavigator: true)
       .push<ImportResult>(
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 460),
           reverseTransitionDuration: const Duration(milliseconds: 320),
-          pageBuilder: (_, _, _) =>
-              YandexImportScreen(liked: liked, file: file),
+          pageBuilder: (_, _, _) => YandexImportScreen(liked: liked),
           transitionsBuilder: (_, a, _, child) {
             final curve = CurvedAnimation(
               parent: a,
@@ -48,32 +42,12 @@ Future<void> startYandexImport(
   showImportResult(context, result, none: 'готово');
 }
 
-/// Picks a Dotify playlist file, then goes on as the link import does.
-Future<void> startDotifyImport(BuildContext context) async {
-  final YandexList? list;
-  try {
-    list = await DotifyFile.pick();
-  } on DotifyError catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(e.message)));
-    }
-    return;
-  }
-  if (list == null || !context.mounted) return;
-  await startYandexImport(context, file: list);
-}
-
 /// Three steps: a link, the tracks found for it, where they go.
 class YandexImportScreen extends StatefulWidget {
-  const YandexImportScreen({super.key, this.liked, this.file});
+  const YandexImportScreen({super.key, this.liked});
 
   /// Opens the account's own liked songs in this service straight away.
   final Service? liked;
-
-  /// A playlist already read from a Dotify file: its tracks are searched
-  /// for straight away.
-  final YandexList? file;
 
   @override
   State<YandexImportScreen> createState() => _YandexImportScreenState();
@@ -107,11 +81,6 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.file case final f?) {
-      from = 'Dotify';
-      WidgetsBinding.instance.addPostFrameCallback((_) => search(f));
-      return;
-    }
     if (widget.liked case final s?) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => load(YandexLink.liked(s)),
@@ -214,7 +183,7 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
     Haptics.selectionClick();
     if (step == 2) {
       setState(() => step = 1);
-    } else if (step == 1 && widget.file == null) {
+    } else if (step == 1) {
       // Back to the link: whatever was still being searched stops.
       setState(() {
         list = null;
@@ -242,8 +211,7 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
-    // A file has no link step: its first screen is the tracks.
-    final first = step == 0 || (step == 1 && widget.file != null);
+    final first = step == 0;
     final (String label, VoidCallback? onTap) = switch (step) {
       0 => ('Найти треки', loading ? null : load),
       1 when searching => ('Ищу · $settled из ${rows.length}', null),
@@ -521,7 +489,7 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
         ),
         const SizedBox(height: 16),
         for (final r in rows)
-          _Row(
+          ImportRow(
             r,
             key: ObjectKey(r),
             onTap: r.match == null
@@ -560,8 +528,8 @@ class _YandexImportScreenState extends State<YandexImportScreen> {
 }
 
 /// One Yandex track: what it is, and whether Muse found it.
-class _Row extends StatelessWidget {
-  const _Row(this.row, {super.key, this.onTap});
+class ImportRow extends StatelessWidget {
+  const ImportRow(this.row, {super.key, this.onTap});
   final ExternalTrack row;
   final VoidCallback? onTap;
 
