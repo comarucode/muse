@@ -1551,7 +1551,20 @@ class _TonePanelState extends State<_TonePanel> {
           alignment: Alignment.topCenter,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 230),
-            child: tempo ? _TempoPanel(widget.player) : _bands(),
+            child: tempo
+                ? _TempoPanel(widget.player)
+                : Sound.instance.available
+                ? _bands()
+                : Padding(
+                    key: const ValueKey('no-bands'),
+                    padding: const EdgeInsets.fromLTRB(26, 18, 26, 26),
+                    child: Text(
+                      'На iPhone система не даёт приложениям менять частоты '
+                      'потоковой музыки, поэтому здесь работает только скорость',
+                      textAlign: TextAlign.center,
+                      style: type(14, color: dim, height: 1.4),
+                    ),
+                  ),
           ),
         ),
       ],

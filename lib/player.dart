@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:just_audio/just_audio.dart';
 
 import 'data.dart';
@@ -356,9 +357,11 @@ class Player extends ChangeNotifier {
           bufferForPlaybackAfterRebufferDuration: Duration(seconds: 4),
         ),
       ),
-      audioPipeline: AudioPipeline(
-        androidAudioEffects: [Sound.instance.equalizer],
-      ),
+      // just_audio has no equalizer on iOS: asking for one there leaves
+      // the player without its channel and nothing plays.
+      audioPipeline: Platform.isAndroid
+          ? AudioPipeline(androidAudioEffects: [Sound.instance.equalizer])
+          : null,
     );
     a.durationStream.listen((value) {
       if (_disposed ||
@@ -807,7 +810,12 @@ class Player extends ChangeNotifier {
           : _current.endpoint?.startsWith('yt:') == true
           ? 'YouTube'
           : 'SoundCloud';
-      failure = '$service · ${error.runtimeType}';
+      final text = error is HttpException
+          ? error.message
+          : error is PlatformException
+          ? (error.message ?? error.code)
+          : '${error.runtimeType}';
+      failure = '$service · ${text.length > 60 ? text.substring(0, 60) : text}';
     }
     debugPrint('muse: playback failed: $failure');
     unawaited(_audio_?.stop().catchError((Object _) {}));

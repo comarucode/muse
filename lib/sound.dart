@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -34,6 +35,9 @@ class Sound extends ChangeNotifier {
   static final instance = Sound._();
 
   final equalizer = AndroidEqualizer();
+
+  /// Only Android lets Muse change the sound of what it plays.
+  bool get available => Platform.isAndroid;
   Tone tone = Tone.flat;
 
   static const hz = [60.0, 250.0, 1000.0, 4000.0, 12000.0];
@@ -94,6 +98,8 @@ class Sound extends ChangeNotifier {
 
   /// Sets the bands. They exist only once a track has been loaded.
   Future<void> apply() async {
+    // The iPhone's player has no equalizer to set (see Player._createAudio).
+    if (!available) return;
     try {
       await equalizer.setEnabled(tone != Tone.flat);
       if (tone == Tone.flat) return;
