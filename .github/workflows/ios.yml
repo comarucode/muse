@@ -36,13 +36,13 @@ jobs:
 
       - name: Build
         run: |
-          flutter build ios --release --no-codesign --config-only --dart-define=MUSE_YT=true
+          flutter build ios --release --no-codesign --config-only --no-tree-shake-icons --dart-define=MUSE_YT=true
           cd ios
           set +e
           xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
             -sdk iphoneos -destination generic/platform=iOS -derivedDataPath ../build/xc \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            DEVELOPMENT_TEAM="" build > ../xcodebuild.log 2>&1
+            DEVELOPMENT_TEAM="" -hideShellScriptEnvironment build > ../xcodebuild.log 2>&1
           code=$?
           set -e
           grep -E "error:|\*\* BUILD" ../xcodebuild.log | sort -u | head -80
