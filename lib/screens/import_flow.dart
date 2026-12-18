@@ -228,7 +228,7 @@ Future<void> chooseImport(BuildContext context) {
               6,
               CupertinoIcons.doc_text,
               'Плейлист из Dotify',
-              'Файл .dotifyplaylist — в Dotify: плейлист → «Экспорт»',
+              'Файл .dotifyplaylist — в Dotify: меню плейлиста → «В файл»',
             ),
             for (final (i, service, title) in [
               (3, Service.yandex, 'Мне нравится из Яндекса'),

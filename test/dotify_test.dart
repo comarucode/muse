@@ -17,7 +17,7 @@ import 'package:muse/yandex_import.dart';
 
 import 'shp_test.dart' show TestPlayer;
 
-/// A playlist the way Dotify's «Экспорт» writes it.
+/// A playlist the way Dotify's «В файл» writes it.
 String exported() => const JsonEncoder.withIndent('  ').convert({
   'id': 'pl_7f3a',
   'title': 'Ночная дорога',
@@ -131,6 +131,37 @@ void main() {
     );
     expect(many.title, 'Из Dotify');
     expect([for (final r in many.tracks) r.seconds], [100, 200]);
+  });
+
+  test('songs Dotify never played (length 0) still find themselves', () async {
+    final list = DotifyFile.read(
+      jsonEncode({
+        'title': 'Любимые',
+        'tracks': [
+          {'title': 'дом', 'artist': 'nyan.mp3', 'duration': 0},
+          {'title': 'TNT', 'artist': 'whitek3d', 'duration': 0},
+          {'title': 'волк', 'artist': 'голодный', 'duration': 0},
+        ],
+      }),
+    );
+    YandexImport.search = (q) async => [
+      // Only remixes, near titles and other people: nothing is taken.
+      if (q.contains('nyan')) ...[
+        source(1, 'дом (slowed)', 'nyan.mp3', 140),
+        source(2, 'дом 2', 'nyan.mp3', 150),
+        source(3, 'дом', 'Кто-то другой', 150),
+      ],
+      // An «Artist - Title» upload on someone else's channel.
+      if (q.contains('whitek3d')) ...[
+        source(4, 'TNT (Remix)', 'whitek3d', 120),
+        source(5, 'whitek3d - TNT [prod. x]', 'reposts', 131),
+      ],
+      if (q.contains('голодный')) source(6, 'Волк', 'голодный', 170),
+    ];
+    final found = [
+      for (final r in list.tracks) (await YandexImport.find(r))?.id,
+    ];
+    expect(found, [null, 5, 6]);
   });
 
   test('files that are not playlists say why', () {

@@ -406,7 +406,10 @@ class YandexImport {
       endpoint: 'probe',
     );
     final query = '${row.artist.split(',').first} ${row.title}';
-    final match = Streaming.verifiedMatch(probe, await search(query));
+    final found = await search(query);
+    final match = row.seconds > 0
+        ? Streaming.verifiedMatch(probe, found)
+        : Streaming.matchWithoutLength(probe, found);
     if (match == null) return null;
     if (match.art != null || row.cover == null) return match;
     // Keep Yandex's cover when the source has none.

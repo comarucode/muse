@@ -1120,6 +1120,43 @@ class Streaming {
     return best;
   }
 
+  /// The same song when the list it came from never knew its length (Dotify
+  /// writes 0 for tracks it has not played yet). Without a length to check
+  /// it is stricter on everything else: the artist must be credited, the
+  /// title must be the song's title and nothing more (once the artist and
+  /// bracketed notes are taken off), and remixes, covers and the like are
+  /// left out. A recording of a usual song length wins.
+  static Track? matchWithoutLength(Track t, List<Track> candidates) {
+    final artist = spelling(t.artist.split(RegExp(r',| и | & ')).first);
+    String bare(String title) =>
+        spelling(title.replaceAll(RegExp(r'[(\[][^)\]]*[)\]]'), ' '));
+    final title = bare(t.title);
+    if (artist.isEmpty || title.isEmpty) return null;
+    final asked = t.title.toLowerCase();
+    Track? best;
+    var bestScore = 0;
+    for (final c in candidates) {
+      if (c.locked || !c.live || _changed(c.title, asked)) continue;
+      final credited = spelling(c.artist).contains(artist);
+      var name = bare(c.title);
+      // «Artist - Title» uploads: the artist in front is not the title.
+      for (final lead in ['$artist ', '${spelling(c.artist)} ']) {
+        if (name.startsWith(lead)) name = name.substring(lead.length).trim();
+      }
+      if (name != title) continue;
+      if (!credited && !' ${spelling(c.title)} '.contains(' $artist ')) {
+        continue;
+      }
+      var score = credited ? 20 : 10;
+      if (c.seconds >= 60 && c.seconds <= 600) score += 5;
+      if (score > bestScore) {
+        best = c;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
   /// A playable recording of a Spotify track: same song, closest length.
   static Future<Track> _match(Track t, {bool withYoutube = true}) async {
     final query = '${t.artist.split(',').first} ${t.title}';

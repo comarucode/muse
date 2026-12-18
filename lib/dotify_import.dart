@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'yandex_import.dart';
 
-/// A playlist file saved by Dotify («Экспорт» on a playlist): a
+/// A playlist file saved by Dotify («В файл» in a playlist's menu): a
 /// `.dotifyplaylist`, which is the playlist written out as JSON — a title,
 /// a cover and the tracks with their names, artists and lengths. Muse reads
 /// those and finds each song in its own sources, as with a Spotify link.
@@ -136,7 +136,7 @@ class DotifyError implements Exception {
   const DotifyError.notPlaylist()
     : this._(
         'Это не плейлист Dotify. Нужен файл .dotifyplaylist — '
-        'в Dotify: плейлист → «Экспорт»',
+        'в Dotify: меню плейлиста → «В файл»',
       );
   const DotifyError.empty() : this._('В файле нет треков');
   const DotifyError.big() : this._('Файл больше 16 МБ — это не плейлист');
