@@ -1,0 +1,20 @@
+name: TLS chains
+
+# Prints the certificate chains of the hosts Muse talks to, to compare with
+# what old iPhones (iOS 15) trust.
+on:
+  workflow_dispatch:
+
+jobs:
+  chains:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for h in api-v2.soundcloud.com api-mobi.soundcloud.com soundcloud.com a-v2.sndcdn.com \
+                   playback.media-streaming.soundcloud.cloud cf-hls-media.sndcdn.com cf-media.sndcdn.com \
+                   i1.sndcdn.com www.youtube.com youtubei.googleapis.com music.youtube.com \
+                   api.music.yandex.net api.vk.com lrclib.net amp.shazam.com; do
+            echo "== $h"
+            echo | timeout 20 openssl s_client -connect $h:443 -servername $h -showcerts 2>/dev/null \
+              | grep -E "^ *[0-9] s:|^ *i:|Protocol|Cipher is|NotAfter" | head -10
+          done
