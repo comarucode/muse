@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// What kind of thing the music comes out of.
-enum OutputKind { speaker, wired, usb, bluetooth, hdmi }
+enum OutputKind { speaker, wired, usb, bluetooth, hdmi, airplay }
 
 /// One place the phone can play to.
 @immutable
@@ -25,6 +25,7 @@ class OutputDevice {
     OutputKind.usb => name.isEmpty ? 'USB-аудио' : name,
     OutputKind.bluetooth => name.isEmpty ? 'Bluetooth' : name,
     OutputKind.hdmi => name.isEmpty ? 'HDMI' : name,
+    OutputKind.airplay => name.isEmpty ? 'AirPlay' : name,
   };
 
   /// The second line under [title].
@@ -34,6 +35,7 @@ class OutputDevice {
     OutputKind.usb => 'USB-C',
     OutputKind.bluetooth => 'Bluetooth',
     OutputKind.hdmi => 'HDMI',
+    OutputKind.airplay => 'AirPlay',
   };
 
   @override

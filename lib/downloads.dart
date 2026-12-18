@@ -128,6 +128,14 @@ class Downloads extends ChangeNotifier {
         await refreshDevice();
         unawaited(run());
       }, onError: (_) {});
+    } else if (Platform.isIOS) {
+      // The iPhone rewrites device.json when the network changes; looked at
+      // now and then, since folder watching is not offered there.
+      Timer.periodic(const Duration(seconds: 15), (_) async {
+        final before = (wifi, connected);
+        await refreshDevice();
+        if ((wifi, connected) != before) unawaited(run());
+      });
     }
     notifyListeners();
     unawaited(run());

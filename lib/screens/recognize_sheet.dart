@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -431,8 +432,8 @@ class _RecognizePanelState extends State<RecognizePanel> {
       Hearing.never => (
         CupertinoIcons.mic_slash,
         'Микрофон выключен',
-        'Android больше не спрашивает. Включите микрофон для Muse '
-            'в настройках приложения',
+        '${Platform.isIOS ? 'iPhone' : 'Android'} больше не спрашивает. '
+            'Включите микрофон для Muse в настройках приложения',
         'Открыть настройки',
         () => unawaited(ear.openSettings()),
       ),

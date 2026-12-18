@@ -6,6 +6,7 @@ import '../downloads.dart';
 import '../theme.dart';
 import '../motion.dart';
 
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 class DownloadButton extends StatelessWidget {
@@ -480,18 +481,22 @@ class DownloadSettings extends StatelessWidget {
               heading('Куда сохранять'),
               card([
                 storage(false),
-                Divider(color: hairline, height: 14),
-                storage(true),
+                // An iPhone has no memory card to offer.
+                if (!Platform.isIOS) ...[
+                  Divider(color: hairline, height: 14),
+                  storage(true),
+                ],
               ]),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(5, 0, 6, 14),
-                child: Text(
-                  d.missing
-                      ? 'Очередь ждёт SD-карту. Можно выбрать память телефона.'
-                      : 'Уже скачанные треки останутся на своём месте.',
-                  style: type(13, color: dim),
+              if (!Platform.isIOS)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(5, 0, 6, 14),
+                  child: Text(
+                    d.missing
+                        ? 'Очередь ждёт SD-карту. Можно выбрать память телефона.'
+                        : 'Уже скачанные треки останутся на своём месте.',
+                    style: type(13, color: dim),
+                  ),
                 ),
-              ),
               heading('Управление'),
               card([
                 Text('Лимит загрузок', style: type(16, weight: 610)),

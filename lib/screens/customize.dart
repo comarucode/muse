@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -2268,7 +2269,8 @@ class _AppIconPageState extends State<_AppIconPage> {
     try {
       final got = await _channel.invokeMethod<String>('appIcon', name);
       if (mounted) setState(() => current = got ?? name);
-      if (!mounted) return;
+      // iOS says so itself, in its own little window.
+      if (!mounted || Platform.isIOS) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -2281,7 +2283,13 @@ class _AppIconPageState extends State<_AppIconPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Лаунчер не дал сменить иконку')),
+        SnackBar(
+          content: Text(
+            Platform.isIOS
+                ? 'iPhone не дал сменить иконку'
+                : 'Лаунчер не дал сменить иконку',
+          ),
+        ),
       );
     }
   }
@@ -2341,7 +2349,9 @@ class _AppIconPageState extends State<_AppIconPage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(6, 22, 6, 0),
         child: Text(
-          'Форму (круг, квадрат, капля) задаёт сам лаунчер. На Android 13+ при включённых «тематических значках» система может перекрасить иконку по-своему.',
+          Platform.isIOS
+              ? 'На iPhone значок сменится сразу, а система покажет короткое сообщение об этом.'
+              : 'Форму (круг, квадрат, капля) задаёт сам лаунчер. На Android 13+ при включённых «тематических значках» система может перекрасить иконку по-своему.',
           style: type(12.5, color: faint),
         ),
       ),

@@ -631,7 +631,11 @@ class Player extends ChangeNotifier {
       final uri = Uri.parse(source.url);
       // The stream host mislabels some responses as gzip, which breaks
       // the audio engine's decoder: ask for them uncompressed.
-      final headers = local == null ? Streaming.headersFor(track) : null;
+      // AVPlayer copes on its own; headers would route every stream through
+      // just_audio's local proxy on the iPhone.
+      final headers = local == null && !Platform.isIOS
+          ? Streaming.headersFor(track)
+          : null;
       final initial = _startAt;
       final reported = await _audio
           .setAudioSource(

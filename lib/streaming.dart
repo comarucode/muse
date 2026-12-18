@@ -10,6 +10,7 @@ import 'names.dart';
 import 'cover.dart';
 import 'data.dart';
 import 'store.dart';
+import 'youtube_direct.dart';
 part 'directory.dart';
 part 'archive_audio.dart';
 
@@ -516,6 +517,16 @@ class Streaming {
   static bool _trusted = false;
 
   static Future<String> _youtubeUrl(String videoId) async {
+    if (Platform.isIOS) {
+      // No NewPipe on the iPhone: the visionOS client straight from Dart,
+      // with one more go when YouTube answers oddly.
+      try {
+        return await YouTubeDirect.audio(videoId);
+      } catch (e) {
+        debugPrint('muse: youtube on iOS: $e');
+        return YouTubeDirect.audio(videoId);
+      }
+    }
     if (_quick) {
       try {
         final url = await _ytChannel.invokeMethod<String>('quick', videoId);

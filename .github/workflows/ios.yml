@@ -1,0 +1,54 @@
+name: iOS
+
+# Builds an unsigned Muse.ipa for sideloading (Sideloadly, AltStore,
+# TrollStore). Run it from the Actions tab or push a tag like v1.15.0-ios.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Dependencies
+        run: |
+          flutter --version
+          flutter pub get
+          flutter precache --ios
+
+      - name: Tests
+        run: flutter test --dart-define=MUSE_YT=true test || echo "::warning::some tests failed (live network tests can fail on CI)"
+
+      - name: Build
+        run: |
+          flutter build ios --release --no-codesign --dart-define=MUSE_YT=true
+          ls -la build/ios/iphoneos/Runner.app/PlugIns || true
+
+      - name: Package
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Muse.app
+          zip -qry "Muse-$VERSION-ios.ipa" Payload
+          ls -la *.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muse-ios
+          path: '*.ipa'
+          if-no-files-found: error

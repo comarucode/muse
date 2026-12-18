@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -24,6 +25,7 @@ IconData outputIcon(OutputDevice? d) {
     OutputKind.speaker => CupertinoIcons.device_phone_portrait,
     OutputKind.wired || OutputKind.usb => CupertinoIcons.headphones,
     OutputKind.hdmi => CupertinoIcons.tv,
+    OutputKind.airplay => CupertinoIcons.dot_radiowaves_left_right,
     OutputKind.bluetooth
         when any(const [
           'car',
@@ -176,35 +178,43 @@ class OutputPanel extends StatelessWidget {
                             ),
                     ),
                     const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Pill(
-                            CupertinoIcons.bluetooth,
-                            'Подключить',
-                            () => unawaited(out.pair()),
+                    if (Platform.isIOS)
+                      _Pill(
+                        CupertinoIcons.dot_radiowaves_left_right,
+                        'AirPlay и Bluetooth',
+                        () => unawaited(out.system()),
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _Pill(
+                              CupertinoIcons.bluetooth,
+                              'Подключить',
+                              () => unawaited(out.pair()),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _Pill(
-                            CupertinoIcons.dot_radiowaves_left_right,
-                            'Другие',
-                            () async {
-                              if (await out.system()) return;
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Системный выбор есть с Android 11',
-                                  ),
-                                ),
-                              );
-                            },
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _Pill(
+                              CupertinoIcons.dot_radiowaves_left_right,
+                              'Другие',
+                              () async {
+                                if (await out.system()) return;
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.maybeOf(context)
+                                    ?.showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Системный выбор есть с Android 11',
+                                        ),
+                                      ),
+                                    );
+                              },
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     const SizedBox(height: 8),
                   ],
                 ),

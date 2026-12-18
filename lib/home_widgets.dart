@@ -24,6 +24,7 @@ class HomeWidgets {
   Object? last;
   File path(String name) => File('${dir.path}/$name');
   Future<void> start() async {
+    if (Platform.isIOS) return startIos();
     if (!Platform.isAndroid) return;
     try {
       final root = await Store.channel.invokeMethod<String>('filesDir');
@@ -47,6 +48,57 @@ class HomeWidgets {
     } catch (e) {
       debugPrint('widgets: $e');
     }
+  }
+
+  /// The iPhone: the frames go to the App Group folder the WidgetKit
+  /// extension reads, the widget's buttons drop the same cmd files there,
+  /// and which designs are on the home screen comes from WidgetCenter.
+  Future<void> startIos() async {
+    try {
+      final root = await Store.channel.invokeMethod<String>('deckDir');
+      if (root == null) return;
+      dir = await Directory(root).create(recursive: true);
+      player.addListener(update);
+      await placed();
+      Timer.periodic(const Duration(seconds: 20), (_) => placed());
+      poll();
+      await path('ready').writeAsString('ok');
+    } catch (e) {
+      debugPrint('widgets: $e');
+    }
+  }
+
+  /// Writes the designs placed on the home screen into `active`.
+  Future<void> placed() async {
+    try {
+      final got = await Store.channel.invokeListMethod<int>('deckActive');
+      final text = (got ?? const <int>[]).join(',');
+      final file = path('active');
+      if (!file.existsSync() || file.readAsStringSync() != text) {
+        await file.writeAsString(text);
+      }
+    } catch (_) {}
+  }
+
+  Object? shown;
+  DateTime shownAt = DateTime(2000);
+
+  /// Asks WidgetKit to redraw: at once for a new song, a pause or a like,
+  /// at most once a minute for the progress line (iOS rations redraws).
+  void reload() {
+    final t = player.current;
+    final look = (
+      t.id,
+      player.playing,
+      player.isLiked(t),
+      player.shuffle,
+      player.repeat,
+    );
+    final now = DateTime.now();
+    if (look == shown && now.difference(shownAt).inSeconds < 60) return;
+    shown = look;
+    shownAt = now;
+    Store.channel.invokeMethod<void>('deckReload').catchError((_) {});
   }
 
   void poll() {
@@ -214,6 +266,7 @@ class HomeWidgets {
           art.image?.dispose();
         }
       }
+      if (Platform.isIOS) reload();
     } catch (e) {
       last = null;
       debugPrint('widget image: $e');
