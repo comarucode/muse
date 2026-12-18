@@ -63,6 +63,10 @@ jobs:
           ls -la "$APP/PlugIns" || true
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/Muse.app
+          # Every build carries its own sources, like the Android APK does.
+          mkdir -p Payload/Muse.app/muse-pack
+          git archive --format=tar.gz --prefix=muse/ -o Payload/Muse.app/muse-pack/source.tar.gz HEAD
+          cp README.md Payload/Muse.app/muse-pack/README.md
           # Ad-hoc signature carrying the entitlements (App Group), so that
           # Sideloadly/AltStore know what to provision when they re-sign.
           find Payload/Muse.app/Frameworks -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) \

@@ -15,6 +15,15 @@ def files():
                  'android/.gitignore','android/app/.gitignore']:
         if Path(name).is_file():
             yield Path(name)
+    # The iPhone project and the CI that builds it travel too.
+    skip = {'Generated.xcconfig','flutter_export_environment.sh',
+            'GeneratedPluginRegistrant.h','GeneratedPluginRegistrant.m'}
+    for folder in ['ios','.github/workflows']:
+        for p in sorted(Path(folder).rglob('*')):
+            if (p.is_file() and not p.is_symlink() and p.name not in skip
+                and 'ephemeral' not in p.parts and 'Pods' not in p.parts
+                and 'xcuserdata' not in p.parts):
+                yield p
     for folder in ['lib','test','assets','shaders','android/app/src','android/gradle/wrapper']:
         for p in sorted(Path(folder).rglob('*')):
             if (p.is_file() and not p.is_symlink() and p.name != 'GeneratedPluginRegistrant.java'
@@ -22,6 +31,55 @@ def files():
                 '.jpg','.svg','.ttf','.otf','.txt','.frag','.vert','.jar','.properties','.json','.arb'}
                 and not any(x.startswith('.') for x in p.parts)):
                 yield p
+
+def key_md(key):
+    """KEY.md: everything needed to sign a Muse update with the bundled key."""
+    info = subprocess.check_output(['keytool','-list','-v','-keystore',str(key),
+        '-storepass','android','-alias','androiddebugkey'],text=True)
+    def field(name):
+        m = re.search(r'^\s*'+re.escape(name)+r':\s*(.+)$', info, re.M)
+        return m.group(1).strip() if m else '—'
+    return f'''# Ключ подписи Muse
+
+Файл ключа лежит рядом: `debug.keystore` (внутри APK — `{PREFIX}debug.keystore`).
+Им подписан этот APK, и им же нужно подписывать обновления: иначе Android
+не поставит новую версию поверх старой.
+
+| | |
+|---|---|
+| Файл | `debug.keystore` |
+| Тип хранилища | {field('Keystore type') if 'Keystore type' in info else 'PKCS12'} |
+| Пароль хранилища | `android` |
+| Alias | `androiddebugkey` |
+| Пароль ключа | `android` |
+| Владелец | {field('Owner')} |
+| Действует | {field('Valid from').replace(' until: ', ' — ')} |
+| Алгоритм | {field('Subject Public Key Algorithm')}, {field('Signature algorithm name')} |
+| SHA-1 | `{field('SHA1')}` |
+| SHA-256 | `{field('SHA256')}` |
+
+## Достать из APK
+
+APK — это zip: `unzip Muse-dev.apk '{PREFIX}*'`. Рядом с ключом лежат
+`source.tar.gz` (исходники этой версии), `README.md` и этот файл.
+
+## Подписать
+
+```
+python3 dev.py --key path/to/debug.keystore
+```
+
+или вручную:
+
+```
+apksigner sign --ks debug.keystore --ks-key-alias androiddebugkey \\
+  --ks-pass pass:android --key-pass pass:android app.apk
+apksigner verify --print-certs app.apk   # SHA-256 должен совпасть с таблицей
+```
+
+Ключ открыт всем, у кого есть этот APK: кто угодно может подписать им свою
+сборку. Это осознанный выбор для dev-сборок Muse.
+'''
 
 def main():
     parser = argparse.ArgumentParser()
@@ -56,6 +114,7 @@ def main():
             new.write(src,PREFIX+src.name)
             new.write(key,PREFIX+'debug.keystore',zipfile.ZIP_DEFLATED)
             new.write('README.md',PREFIX+'README.md',zipfile.ZIP_DEFLATED)
+            new.writestr(PREFIX+'KEY.md',key_md(key),zipfile.ZIP_DEFLATED)
         subprocess.run(['zipalign','-P','16','4',raw,aligned],check=True)
         subprocess.run(['apksigner','sign','--ks',key,'--ks-key-alias','androiddebugkey',
                         '--ks-pass','pass:android','--key-pass','pass:android',
