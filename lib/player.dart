@@ -195,9 +195,22 @@ class Player extends ChangeNotifier {
     ).firstMatch(s);
     if (status != null) return 'Ошибка потока · HTTP ${status[1]}';
     if (error is PlayerException) return 'Ошибка аудио · код ${error.code}';
-    if (s.contains('HandshakeException'))
-      return 'Ошибка защищённого соединения';
-    if (s.contains('MissingPluginException')) return 'Аудиомодуль недоступен';
+    if (s.contains('HandshakeException')) {
+      // Which part of the handshake failed says whether it is the clock, a
+      // filter on the network or the server.
+      final why = RegExp(
+        r'(CERTIFICATE_VERIFY_FAILED|certificate has expired|'
+        r'Connection terminated during handshake|WRONG_VERSION_NUMBER|'
+        r'HANDSHAKE_FAILURE_ON_CLIENT_HELLO)',
+      ).firstMatch(s)?[1];
+      return why == null
+          ? 'Ошибка защищённого соединения'
+          : 'Ошибка защищённого соединения · $why';
+    }
+    if (s.contains('MissingPluginException')) {
+      final channel = RegExp(r'on channel ([\w/.]+)').firstMatch(s)?[1];
+      return channel == null ? 'Аудиомодуль недоступен' : 'Нет модуля $channel';
+    }
     if (s.contains('no stream url')) return 'Нет ссылки на аудио';
     return 'Не удалось воспроизвести';
   }

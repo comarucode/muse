@@ -83,8 +83,11 @@ class YouTubeDirect {
     return data;
   }
 
-  /// The address of the best `audio/mp4` stream of [videoId].
-  static Future<String> audio(String videoId) async {
+  /// The address of an `audio/mp4` stream of [videoId]. Like the Android
+  /// side, the id may start with `low:` or `mid:` for the quality setting.
+  static Future<String> audio(String request) async {
+    final low = request.startsWith('low:');
+    final videoId = request.replaceFirst(RegExp(r'^(low|mid):'), '');
     final cpn = nonce();
     final answer = await _post(
       'https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false'
@@ -97,15 +100,16 @@ class YouTubeDirect {
         'racyCheckOk': true,
       },
     );
-    return pickAudio(answer, videoId, cpn);
+    return pickAudio(answer, videoId, cpn, lowest: low);
   }
 
   /// Reads the player answer; split out for tests.
   static String pickAudio(
     Map<String, dynamic> answer,
     String videoId,
-    String cpn,
-  ) {
+    String cpn, {
+    bool lowest = false,
+  }) {
     final status = (answer['playabilityStatus'] as Map?)?['status'];
     if (status != 'OK') {
       _visitor = null;
@@ -131,6 +135,7 @@ class YouTubeDirect {
     int rate(Map f) =>
         ((f['averageBitrate'] ?? f['bitrate'] ?? 0) as num).toInt();
     formats.sort((a, b) => rate(b).compareTo(rate(a)));
+    if (lowest) return '${formats.last['url']}&cpn=$cpn';
     return '${formats.first['url']}&cpn=$cpn';
   }
 }
