@@ -2099,7 +2099,7 @@ dependencies = [
 
 [[package]]
 name = "muse-desktop"
-version = "1.16.6"
+version = "1.16.7"
 dependencies = [
  "base64 0.22.1",
  "chrono",

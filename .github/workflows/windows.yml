@@ -1,7 +1,8 @@
 name: Windows
 
-# Builds Muse for PC: Muse.exe with the sources beside it, in one zip.
-# Run it from the Actions tab or push a tag like v1.16.6.
+# Builds Muse for PC: the installer (Muse-<version>-setup.exe) and the same
+# Muse.exe with the sources beside it as a portable zip.
+# Run it from the Actions tab or push a tag like v1.16.7.
 on:
   workflow_dispatch:
   push:
@@ -46,6 +47,54 @@ jobs:
           # The exe loads (all its DLLs are there) and leaves on --version.
           timeout 30 ./out/Muse/Muse.exe --version
           ls -la out/Muse
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          # Inno Setup 6.6 or newer, for the dark wizard.
+          choco upgrade innosetup -y --no-progress | Out-Null
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc /Q "/DAppVersion=$env:version" "/DSrc=$pwd\out\Muse" "/O$pwd\out\setup" desktop\installer\muse.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-ChildItem out\setup
+
+      - name: Installer test
+        shell: pwsh
+        run: |
+          # Install quietly for this user, check what it left, run it, then uninstall.
+          $setup = (Get-ChildItem out\setup\*.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/NORESTART','/TASKS="desktopicon,assocmuse,assocaudio"','/LOG=install.log' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Muse"
+          $checks = @{
+            'exe'        = Test-Path "$app\Muse.exe"
+            'sources'    = Test-Path "$app\muse-pack\source.tar.gz"
+            'uninstaller'= Test-Path "$app\unins000.exe"
+            'start menu' = Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Muse.lnk"
+            'desktop'    = Test-Path ([Environment]::GetFolderPath('Desktop') + '\Muse.lnk')
+            '.muse'      = (Get-ItemProperty 'HKCU:\Software\Classes\.muse' -ErrorAction SilentlyContinue).'(default)' -eq 'Muse.Playlist'
+            '.mp3 open with' = $null -ne (Get-ItemProperty 'HKCU:\Software\Classes\.mp3\OpenWithProgids' -ErrorAction SilentlyContinue).'Muse.Audio'
+            'programs list' = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B2C4E-7A3D-4E8B-9C51-4D0E2A7B9F13}_is1'
+          }
+          $checks.GetEnumerator() | ForEach-Object { "{0,-16} {1}" -f $_.Key, $_.Value }
+          if ($checks.Values -contains $false) { Get-Content install.log -Tail 40; throw "install check failed" }
+          & "$app\Muse.exe" --version | Write-Output
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          # The uninstaller hands over to a copy of itself; wait for it.
+          for ($i = 0; $i -lt 60 -and (Test-Path "$app\Muse.exe"); $i++) { Start-Sleep 1 }
+          $left = @{
+            'exe'        = Test-Path "$app\Muse.exe"
+            'start menu' = Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Muse.lnk"
+            'desktop'    = Test-Path ([Environment]::GetFolderPath('Desktop') + '\Muse.lnk')
+            '.muse'      = Test-Path 'HKCU:\Software\Classes\Muse.Playlist'
+            'programs list' = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B2C4E-7A3D-4E8B-9C51-4D0E2A7B9F13}_is1'
+          }
+          $left.GetEnumerator() | ForEach-Object { "left {0,-16} {1}" -f $_.Key, $_.Value }
+          if ($left.Values -contains $true) { throw "uninstall left things behind" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muse-${{ env.version }}-setup
+          path: out/setup
 
       - uses: actions/upload-artifact@v4
         with:
