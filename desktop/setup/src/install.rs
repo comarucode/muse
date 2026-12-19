@@ -182,12 +182,14 @@ pub fn install(pay: &Payload, o: &Options, p: &Shared) -> Result<(), String> {
     let mut reader = std::io::BufReader::with_capacity(1 << 16, Counting { inner: f.take(pay.len), read: 0, total: pay.len, p: p.clone(), from: 0.04, to: 0.72 });
     let mut tar = Vec::with_capacity(pay.manifest.size as usize + 1024);
     lzma_rs::xz_decompress(&mut reader, &mut tar).map_err(|e| format!("Установщик повреждён: {e:?}"))?;
+    // Entries are read one after another: each one's data before the next.
+    let n = tar::Archive::new(std::io::Cursor::new(&tar)).entries().map_err(|e| e.to_string())?.count().max(1);
     let mut archive = tar::Archive::new(std::io::Cursor::new(&tar));
-    let entries: Vec<_> = archive.entries().map_err(|e| e.to_string())?.collect();
-    let n = entries.len().max(1);
-    for (i, e) in entries.into_iter().enumerate() {
+    let mut written = 0u64;
+    for (i, e) in archive.entries().map_err(|e| e.to_string())?.enumerate() {
         let mut e = e.map_err(|e| e.to_string())?;
         let name = e.path().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        let want = e.header().size().unwrap_or(0);
         set(p, 0.72 + 0.14 * (i as f32 / n as f32), &format!("Кладу {}", name.trim_end_matches('/')));
         let mut tries = 0;
         loop {
@@ -201,6 +203,15 @@ pub fn install(pay: &Payload, o: &Options, p: &Shared) -> Result<(), String> {
                 Err(err) => return Err(format!("Не записался {name}: {err}")),
             }
         }
+        // What landed on disk is what was packed.
+        let got = std::fs::metadata(o.dir.join(&name)).map(|m| if m.is_file() { m.len() } else { want }).unwrap_or(u64::MAX);
+        if got != want {
+            return Err(format!("{name} записался не целиком ({got} из {want} байт)"));
+        }
+        written += want;
+    }
+    if written == 0 {
+        return Err("Установщик пустой — внутри нет Muse".into());
     }
     // The uninstaller: this very exe, without the payload.
     set(p, 0.87, "Кладу деинсталлятор");

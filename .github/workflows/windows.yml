@@ -68,8 +68,8 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\Muse"
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Muse'
           $checks = [ordered]@{
-            'exe'            = Test-Path "$app\Muse.exe"
-            'sources'        = Test-Path "$app\muse-pack\source.tar.gz"
+            'exe intact'     = (Get-FileHash "$app\Muse.exe").Hash -eq (Get-FileHash out\Muse\Muse.exe).Hash
+            'sources intact' = (Get-FileHash "$app\muse-pack\source.tar.gz").Hash -eq (Get-FileHash out\Muse\muse-pack\source.tar.gz).Hash
             'uninstaller'    = Test-Path "$app\uninstall.exe"
             'start menu'     = Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Muse.lnk"
             'desktop'        = Test-Path ([Environment]::GetFolderPath('Desktop') + '\Muse.lnk')
