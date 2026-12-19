@@ -989,6 +989,10 @@ fn import(app: &mut App, ui: &mut Ui) {
             let state = &app.import.found[i];
             let skipped = app.import.skip.contains(&i);
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width().min(900.0), 48.0), Sense::click());
+            // Hundreds of rows: only the ones on screen are drawn.
+            if !ui.is_rect_visible(rect) {
+                continue;
+            }
             if resp.hovered() {
                 ui.painter().rect_filled(rect, CornerRadius::same(8), HOVER);
             }

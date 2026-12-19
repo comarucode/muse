@@ -88,6 +88,7 @@ impl Images {
     /// Once a frame: takes in what arrived and lets old pictures go.
     pub fn tick(&mut self) {
         self.frame += 1;
+        self.art.new_frame();
         while let Ok((url, size, img)) = self.rx.try_recv() {
             if let Some(i) = &img {
                 if !self.tints.contains_key(&url) {
@@ -112,8 +113,15 @@ impl Images {
             }
         }
         // Requests nobody looked at for a while are dropped.
+        // Their slots go too, so they are asked for again when seen again.
         let mut q = self.queue.0.lock().unwrap();
-        q.truncate(64);
+        while q.len() > 64 {
+            if let Some(job) = q.pop_back() {
+                if matches!(self.slots.get(&job), Some(Slot::Waiting)) {
+                    self.slots.remove(&job);
+                }
+            }
+        }
     }
 
     /// The phone's generated artwork for [seed].

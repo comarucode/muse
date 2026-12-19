@@ -14,8 +14,16 @@ const PX: u32 = 320;
 
 pub struct Art {
     made: HashMap<(usize, i64), TextureHandle>,
+    /// Least recently used first.
     order: Vec<(usize, i64)>,
+    /// Covers still allowed to be painted this frame: painting is slow, so a
+    /// long list fills in over a few frames instead of freezing one.
+    budget: usize,
+    blank: Option<TextureHandle>,
 }
+
+const KEEP: usize = 240;
+const PER_FRAME: usize = 3;
 
 pub fn style_of(seed: i64) -> usize {
     (seed.unsigned_abs() % STYLES as u64) as usize
@@ -23,19 +31,34 @@ pub fn style_of(seed: i64) -> usize {
 
 impl Art {
     pub fn new() -> Art {
-        Art { made: HashMap::new(), order: vec![] }
+        Art { made: HashMap::new(), order: vec![], budget: PER_FRAME, blank: None }
+    }
+
+    /// Once a frame.
+    pub fn new_frame(&mut self) {
+        self.budget = PER_FRAME;
     }
 
     pub fn get(&mut self, ctx: &Context, style: usize, seed: i64) -> TextureHandle {
         let key = (style % STYLES, seed);
         if let Some(t) = self.made.get(&key) {
-            return t.clone();
+            let t = t.clone();
+            if let Some(i) = self.order.iter().position(|k| *k == key) {
+                self.order.remove(i);
+            }
+            self.order.push(key);
+            return t;
         }
+        if self.budget == 0 {
+            ctx.request_repaint();
+            return self.blank.get_or_insert_with(|| ctx.load_texture("art-blank", ColorImage::new([1, 1], vec![egui::Color32::from_gray(14)]), TextureOptions::LINEAR)).clone();
+        }
+        self.budget -= 1;
         let img = paint(key.0, seed);
         let t = ctx.load_texture(format!("art{}:{seed}", key.0), img, TextureOptions::LINEAR);
         self.made.insert(key, t.clone());
         self.order.push(key);
-        if self.order.len() > 160 {
+        if self.order.len() > KEEP {
             let old = self.order.remove(0);
             self.made.remove(&old);
         }
@@ -227,5 +250,17 @@ mod tests {
             let lit = img.pixels().iter().filter(|p| p.r() > 128).count();
             assert!(lit > 100, "style {s} is blank");
         }
+    }
+}
+
+#[cfg(test)]
+mod bench {
+    #[test]
+    fn paint_cost() {
+        let t = std::time::Instant::now();
+        for s in 0..70i64 {
+            let _ = super::paint(super::style_of(s), s);
+        }
+        eprintln!("ART_MS_PER_COVER {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 70.0);
     }
 }

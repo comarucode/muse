@@ -172,7 +172,7 @@ pub struct Import {
     pub link: String,
     pub opening: bool,
     pub error: Option<String>,
-    pub list: Option<links::List>,
+    pub list: Option<std::sync::Arc<links::List>>,
     pub found: Vec<Found>,
     pub skip: HashSet<usize>,
     pub target: ImportTarget,
@@ -513,7 +513,7 @@ impl App {
                         let _ = h.join();
                     }
                 });
-                self.import.list = Some(list);
+                self.import.list = Some(std::sync::Arc::new(list));
                 self.import.error = None;
             }
         }
