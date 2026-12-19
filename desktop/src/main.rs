@@ -17,6 +17,18 @@ fn main() {
         println!("Muse {}", env!("CARGO_PKG_VERSION"));
         return;
     }
+    if args.len() > 2 && args[1] == "--link" {
+        match sources::links::parse(&args[2]).ok_or("not a link".to_string()).and_then(|l| sources::links::open(&l)) {
+            Ok(l) => {
+                println!("{} · {} rows from {}", l.title, l.rows.len(), l.from);
+                for r in l.rows.iter().take(3) {
+                    println!("  {:?} -> {:?}", r, sources::links::find(r).map(|t| format!("{} — {} [{}]", t.artist, t.title, t.source())));
+                }
+            }
+            Err(e) => println!("ERR {e}"),
+        }
+        return;
+    }
     if args.len() > 2 && args[1] == "--ytaudio" {
         println!("{:?}", sources::yt::audio(&args[2]));
         return;

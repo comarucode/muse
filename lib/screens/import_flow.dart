@@ -947,7 +947,7 @@ Widget importCover(ImportCover c, double side) {
   if (src == null) return fallback;
   return Image(
     image: src.startsWith('http')
-        ? CachedArt.of(src, side)
+        ? CachedArt.ofSide(src, side)
         : ResizeImage(FileImage(File(src)), width: 240),
     key: ValueKey(src),
     width: side,

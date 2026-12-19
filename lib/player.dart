@@ -639,7 +639,9 @@ class Player extends ChangeNotifier {
                 ? await Streaming.alternative(track, _tried)
                 : await Streaming.resolve(track))
           : (
-              url: d.file(track.id).uri.toString(),
+              url: local.hls
+                  ? d.file(track.id).uri.toString()
+                  : await playableFile(d.file(track.id)),
               hls: local.hls,
               info: audioInfo(local),
             );
@@ -1171,4 +1173,53 @@ class PlayerScope extends InheritedNotifier<Player> {
 
   static Player of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PlayerScope>()!.notifier!;
+}
+
+/// The address to play a saved file from. Saved songs are kept as
+/// `audio.bin`; Android looks inside the file, but the iPhone's player goes
+/// by the extension and refuses `.bin` (error -11828). There the file gets a
+/// link beside it named after what the first bytes say it is.
+Future<String> playableFile(File file) async {
+  if (!Platform.isIOS) return file.uri.toString();
+  try {
+    final ext = await sniffAudio(file);
+    if (ext == null) return file.uri.toString();
+    final link = Link('${file.parent.path}/audio.$ext');
+    if (!await link.exists()) {
+      // Relative, so it survives the app's folder moving on an update.
+      await link.create('audio.bin');
+    }
+    return Uri.file(link.path).toString();
+  } catch (e) {
+    debugPrint('muse: no playable name for ${file.path}: $e');
+    return file.uri.toString();
+  }
+}
+
+/// The audio format from a file's first bytes, as a file extension.
+Future<String?> sniffAudio(File file) async {
+  final raf = await file.open();
+  try {
+    return audioExtension(await raf.read(16));
+  } finally {
+    await raf.close();
+  }
+}
+
+String? audioExtension(List<int> b) {
+  bool at(int i, String s) =>
+      b.length >= i + s.length &&
+      String.fromCharCodes(b.sublist(i, i + s.length)) == s;
+  if (at(0, 'ID3')) return 'mp3';
+  if (at(4, 'ftyp')) return 'm4a';
+  if (at(0, 'fLaC')) return 'flac';
+  if (at(0, 'RIFF') && at(8, 'WAVE')) return 'wav';
+  if (at(0, 'FORM')) return 'aiff';
+  if (at(0, 'caff')) return 'caf';
+  if (at(0, 'OggS')) return 'ogg';
+  if (b.length >= 2 && b[0] == 0xFF && (b[1] & 0xE0) == 0xE0) {
+    // A bare frame: layer bits 00 mean AAC in ADTS, anything else is MPEG.
+    return (b[1] & 0x06) == 0 ? 'aac' : 'mp3';
+  }
+  return null;
 }

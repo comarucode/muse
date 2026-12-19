@@ -339,6 +339,8 @@ pub enum Act {
     Radio(Track),
     Jump(usize),
     Dequeue(usize),
+    /// Pause or resume the song that is already playing.
+    Toggle,
 }
 
 pub struct RowCtx<'a> {
@@ -493,7 +495,10 @@ pub fn row(ui: &mut Ui, images: &mut Images, list: &[Track], i: usize, rc: &RowC
     let cy = rect.center().y;
     // The number, a play sign on hover, or the dancing bars.
     let num = Rect::from_center_size(egui::pos2(rect.left() + 20.0, cy), Vec2::splat(26.0));
-    if playing {
+    if playing && hovered && !t.locked {
+        // On the playing row the number turns into pause / play for it.
+        play_glyph(p, num.center() + Vec2::new(if rc.moving { 0.0 } else { 1.0 }, 0.0), 13.0, if rc.moving { 1.0 } else { 0.0 }, accent(ui));
+    } else if playing {
         eq_bars(p, num.center(), 15.0, accent(ui), rc.time, rc.moving);
     } else if hovered && !t.locked {
         play_glyph(p, num.center() + Vec2::new(1.0, 0.0), 13.0, 0.0, TEXT);
@@ -547,7 +552,12 @@ pub fn row(ui: &mut Ui, images: &mut Images, list: &[Track], i: usize, rc: &RowC
         }
         egui::Popup::menu(&mr).show(|ui| track_menu(ui, list, i, rc, out));
         let num_hit = ui.interact(num.expand(6.0), ui.id().with(("num", t.id, i)), Sense::click());
-        if num_hit.clicked() || resp.double_clicked() {
+        if playing {
+            // The song is already on: a double click must not start it over.
+            if num_hit.clicked() || (resp.double_clicked() && !rc.moving) {
+                *out = Some(Act::Toggle);
+            }
+        } else if num_hit.clicked() || resp.double_clicked() {
             *out = Some(Act::Play(list.to_vec(), i));
         }
         resp.context_menu(|ui| track_menu(ui, list, i, rc, out));

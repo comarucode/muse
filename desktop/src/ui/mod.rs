@@ -634,6 +634,7 @@ impl App {
             }
             Act::Jump(i) => self.player.jump(i),
             Act::Dequeue(i) => self.player.remove(i),
+            Act::Toggle => self.player.toggle(),
         }
     }
 

@@ -215,7 +215,8 @@ pub fn spotify_embed(html: &str) -> Res<List> {
     let j: Value = serde_json::from_str(&m[1]).map_err(|e| e.to_string())?;
     let e = &j["props"]["pageProps"]["state"]["data"]["entity"];
     if e.is_null() {
-        return Err("Spotify: ничего не нашлось".into());
+        // A private playlist: the embed answers 404 without a login.
+        return Err("Spotify не показывает этот список: он закрытый. Открой его в Spotify, ⋯ → «Сделать общедоступным» — и вставь ссылку снова".into());
     }
     let cover = e["coverArt"]["sources"][0]["url"].as_str().map(str::to_string);
     let mut rows = vec![];

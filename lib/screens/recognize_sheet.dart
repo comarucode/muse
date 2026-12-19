@@ -306,7 +306,7 @@ class _RecognizePanelState extends State<RecognizePanel> {
                     ),
                   )
                 : Image(
-                    image: CachedArt.of(h.bigCover!, side),
+                    image: CachedArt.ofSide(h.bigCover!, side),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const SizedBox(),
                   ),
@@ -691,7 +691,7 @@ class _HeardRow extends StatelessWidget {
               child: h.cover == null
                   ? MIcon(CupertinoIcons.music_note, size: 18, color: faint)
                   : Image(
-                      image: CachedArt.of(h.cover!, 46),
+                      image: CachedArt.ofSide(h.cover!, 46),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const SizedBox(),
                     ),

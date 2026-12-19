@@ -640,8 +640,10 @@ fn queue(app: &mut App, ui: &mut Ui, since: f64) {
                 p.text(c.right_center() + Vec2::new(10.0, -8.0), egui::Align2::LEFT_CENTER, widgets::elide(ui, &t.title, &tf, tw), tf, TEXT);
                 p.text(c.right_center() + Vec2::new(10.0, 9.0), egui::Align2::LEFT_CENTER, widgets::elide(ui, &t.artist, &sf, tw), sf.clone(), DIM);
                 p.text(rect.right_center() - Vec2::new(8.0, 0.0), egui::Align2::RIGHT_CENTER, t.length(), sf, FAINT);
-                if resp.double_clicked() || (resp.clicked() && !on) {
+                if !on && resp.clicked() {
                     out = Some(Act::Jump(i));
+                } else if on && resp.double_clicked() && !app.player.playing() {
+                    out = Some(Act::Toggle);
                 }
                 resp.context_menu(|ui| {
                     if !on && ui.button("Играть сейчас").clicked() {

@@ -768,7 +768,12 @@ class Accounts extends ChangeNotifier {
         (((jsonDecode(m[1]!) as Map)['props'] as Map)['pageProps']
                 as Map)['state']?['data']?['entity']
             as Map?;
-    if (e == null) throw const HttpException('Spotify: ничего не нашлось');
+    // A private playlist: the embed answers 404 without a login.
+    if (e == null) {
+      throw const HttpException(
+        'Spotify не показывает этот список: он закрытый. Открой его в Spotify, ⋯ → «Сделать общедоступным» — и вставь ссылку снова',
+      );
+    }
     final sources = (e['coverArt'] as Map?)?['sources'] as List?;
     final cover = sources == null || sources.isEmpty
         ? null
