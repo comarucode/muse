@@ -282,7 +282,8 @@ pub fn delete_self_later(dir: &Path) {
     {
         use std::os::windows::process::CommandExt;
         let cmd = format!("ping 127.0.0.1 -n 3 > nul & del /f /q \"{}\" & rmdir \"{}\"", me.display(), dir.display());
-        let _ = std::process::Command::new("cmd.exe").args(["/C", &cmd]).creation_flags(0x0800_0000).current_dir(std::env::temp_dir()).spawn();
+        // cmd reads its own quotes, not the ones Rust would escape: pass the line raw.
+        let _ = std::process::Command::new("cmd.exe").arg("/C").raw_arg(format!("\"{cmd}\"")).creation_flags(0x0800_0000).current_dir(std::env::temp_dir()).spawn();
     }
     #[cfg(not(windows))]
     {

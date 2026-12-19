@@ -95,7 +95,7 @@ jobs:
             'programs list'  = Test-Path $key
           }
           $left.GetEnumerator() | ForEach-Object { "left {0,-16} {1}" -f $_.Key, $_.Value }
-          if ($left.Values -contains $true) { throw "uninstall left things behind" }
+          if ($left.Values -contains $true) { if (Test-Path $app) { Get-ChildItem -Recurse $app }; throw "uninstall left things behind" }
 
       - uses: actions/upload-artifact@v4
         with:
