@@ -28,7 +28,7 @@ def files():
     for name in ['desktop/Cargo.toml','desktop/Cargo.lock','desktop/build.rs','desktop/.gitignore']:
         if Path(name).is_file():
             yield Path(name)
-    for folder in ['desktop/src','desktop/assets','desktop/installer']:
+    for folder in ['desktop/src','desktop/assets','desktop/setup']:
         for p in sorted(Path(folder).rglob('*')):
             if p.is_file() and not p.is_symlink():
                 yield p

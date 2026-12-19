@@ -1,8 +1,8 @@
 name: Windows
 
-# Builds Muse for PC: the installer (Muse-<version>-setup.exe) and the same
-# Muse.exe with the sources beside it as a portable zip.
-# Run it from the Actions tab or push a tag like v1.16.7.
+# Builds Muse for PC: Muse's own installer (Muse-<version>-setup.exe) and the
+# same Muse.exe with the sources beside it as a portable folder.
+# Run it from the Actions tab or push a tag like v1.0.0.
 on:
   workflow_dispatch:
   push:
@@ -49,44 +49,50 @@ jobs:
           ls -la out/Muse
 
       - name: Installer
-        shell: pwsh
         run: |
-          # Inno Setup 6.6 or newer, for the dark wizard.
-          choco upgrade innosetup -y --no-progress | Out-Null
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $iscc /Q "/DAppVersion=$env:version" "/DSrc=$pwd\out\Muse" "/O$pwd\out\setup" desktop\installer\muse.iss
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
-          Get-ChildItem out\setup
+          # Muse's own setup: the setup program with Muse glued to its end.
+          cd desktop && cargo build --release -p muse-setup && cd ..
+          mkdir -p out/setup
+          python desktop/setup/pack.py desktop/target/release/muse-setup.exe out/Muse "$version" "out/setup/Muse-$version-setup.exe"
+          ls -la out/setup
 
       - name: Installer test
         shell: pwsh
         run: |
-          # Install quietly for this user, check what it left, run it, then uninstall.
+          # Install quietly, install again over it (an update), check, run, uninstall, check nothing is left.
           $setup = (Get-ChildItem out\setup\*.exe)[0].FullName
-          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/NORESTART','/TASKS="desktopicon,assocmuse,assocaudio"','/LOG=install.log' -Wait
+          foreach ($round in 1, 2) {
+            $p = Start-Process $setup -ArgumentList '--silent' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "setup failed ($round): $($p.ExitCode)" }
+          }
           $app = "$env:LOCALAPPDATA\Programs\Muse"
-          $checks = @{
-            'exe'        = Test-Path "$app\Muse.exe"
-            'sources'    = Test-Path "$app\muse-pack\source.tar.gz"
-            'uninstaller'= Test-Path "$app\unins000.exe"
-            'start menu' = Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Muse.lnk"
-            'desktop'    = Test-Path ([Environment]::GetFolderPath('Desktop') + '\Muse.lnk')
-            '.muse'      = (Get-ItemProperty 'HKCU:\Software\Classes\.muse' -ErrorAction SilentlyContinue).'(default)' -eq 'Muse.Playlist'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Muse'
+          $checks = [ordered]@{
+            'exe'            = Test-Path "$app\Muse.exe"
+            'sources'        = Test-Path "$app\muse-pack\source.tar.gz"
+            'uninstaller'    = Test-Path "$app\uninstall.exe"
+            'start menu'     = Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Muse.lnk"
+            'desktop'        = Test-Path ([Environment]::GetFolderPath('Desktop') + '\Muse.lnk')
+            '.muse'          = (Get-ItemProperty 'HKCU:\Software\Classes\.muse' -ErrorAction SilentlyContinue).'(default)' -eq 'Muse.Playlist'
             '.mp3 open with' = $null -ne (Get-ItemProperty 'HKCU:\Software\Classes\.mp3\OpenWithProgids' -ErrorAction SilentlyContinue).'Muse.Audio'
-            'programs list' = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B2C4E-7A3D-4E8B-9C51-4D0E2A7B9F13}_is1'
+            'programs list'  = (Get-ItemProperty $key -ErrorAction SilentlyContinue).DisplayVersion -eq $env:version
           }
           $checks.GetEnumerator() | ForEach-Object { "{0,-16} {1}" -f $_.Key, $_.Value }
-          if ($checks.Values -contains $false) { Get-Content install.log -Tail 40; throw "install check failed" }
+          if ($checks.Values -contains $false) { throw "install check failed" }
+          (Get-ItemProperty $key) | Format-List DisplayName, DisplayVersion, Publisher, InstallLocation, UninstallString, EstimatedSize
+          # The uninstaller is the setup without Muse inside: much smaller.
+          "uninstaller {0:N1} MB, setup {1:N1} MB" -f ((Get-Item "$app\uninstall.exe").Length / 1MB), ((Get-Item $setup).Length / 1MB)
           & "$app\Muse.exe" --version | Write-Output
-          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
-          # The uninstaller hands over to a copy of itself; wait for it.
-          for ($i = 0; $i -lt 60 -and (Test-Path "$app\Muse.exe"); $i++) { Start-Sleep 1 }
-          $left = @{
-            'exe'        = Test-Path "$app\Muse.exe"
-            'start menu' = Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Muse.lnk"
-            'desktop'    = Test-Path ([Environment]::GetFolderPath('Desktop') + '\Muse.lnk')
-            '.muse'      = Test-Path 'HKCU:\Software\Classes\Muse.Playlist'
-            'programs list' = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B2C4E-7A3D-4E8B-9C51-4D0E2A7B9F13}_is1'
+          $p = Start-Process "$app\uninstall.exe" -ArgumentList '--silent' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
+          # It removes itself a moment after it quits.
+          for ($i = 0; $i -lt 30 -and (Test-Path $app); $i++) { Start-Sleep 1 }
+          $left = [ordered]@{
+            'folder'         = Test-Path $app
+            'start menu'     = Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Muse.lnk"
+            'desktop'        = Test-Path ([Environment]::GetFolderPath('Desktop') + '\Muse.lnk')
+            '.muse'          = Test-Path 'HKCU:\Software\Classes\Muse.Playlist'
+            'programs list'  = Test-Path $key
           }
           $left.GetEnumerator() | ForEach-Object { "left {0,-16} {1}" -f $_.Key, $_.Value }
           if ($left.Values -contains $true) { throw "uninstall left things behind" }

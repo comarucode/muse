@@ -1,7 +1,7 @@
 [package]
 build = "build.rs"
 name = "muse-desktop"
-version = "1.16.7"
+version = "1.0.0"
 edition = "2021"
 description = "Muse для ПК"
 license = "MIT"
@@ -37,6 +37,9 @@ raw-window-handle = "0.6"
 [build-dependencies]
 embed-resource = "3"
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+
+[workspace]
+members = [".", "setup"]
 
 [profile.release]
 opt-level = 3
