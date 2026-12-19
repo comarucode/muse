@@ -1,11 +1,17 @@
 //! The window: a sidebar on the left, pages in the middle, the queue or
 //! the words on the right, the player along the bottom.
 
+mod art;
+#[allow(deprecated)]
 mod bar;
 mod images;
 mod media;
+#[allow(deprecated)]
 mod pages;
+#[allow(deprecated)]
+mod planet;
 pub mod theme;
+#[allow(deprecated)]
 mod widgets;
 
 use std::collections::{HashMap, HashSet};
@@ -40,6 +46,18 @@ pub struct Settings {
     pub panel: Panel,
     pub lyrics_size: f32,
     pub source: SourcePick,
+    /// Which body the planet is, as on the phone (0 Saturn … 6 Dust).
+    pub planet: usize,
+    pub backdrop: Backdrop,
+}
+
+/// What is behind the big player.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Backdrop {
+    #[default]
+    Glow,
+    Planet,
+    Plain,
 }
 
 impl Default for Settings {
@@ -56,6 +74,8 @@ impl Default for Settings {
             panel: Panel::Queue,
             lyrics_size: 22.0,
             source: SourcePick::All,
+            planet: 0,
+            backdrop: Backdrop::Glow,
         }
     }
 }
@@ -168,6 +188,11 @@ pub struct App {
     pub settings: Settings,
     pub page: Page,
     back: Vec<Page>,
+    /// When the page on screen appeared, for its entrance.
+    pub page_since: f64,
+    shown: Option<Page>,
+    pub planet: planet::Shared,
+    pub orbs: HashMap<&'static str, planet::Motion>,
     pub images: Images,
     media: Option<media::Media>,
     /// The current cover's colour, eased from song to song.
@@ -220,6 +245,10 @@ impl App {
             settings,
             page: Page::Home,
             back: vec![],
+            page_since: 0.0,
+            shown: None,
+            planet: planet::Shared::default(),
+            orbs: HashMap::new(),
             images: Images::new(ctx.clone()),
             media: media::Media::new(cc),
             glow: [40.0, 40.0, 48.0],
@@ -903,6 +932,10 @@ fn wave(seeds: Vec<Track>, known: HashSet<i64>, skipped: HashSet<i64>, favourite
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if self.shown.as_ref() != Some(&self.page) {
+            self.shown = Some(self.page.clone());
+            self.page_since = ctx.input(|i| i.time);
+        }
         self.images.tick();
         self.ease_glow(ui.ctx());
         self.media_keys();

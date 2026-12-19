@@ -1,7 +1,7 @@
 [package]
 build = "build.rs"
 name = "muse-desktop"
-version = "1.16.4"
+version = "1.16.5"
 edition = "2021"
 description = "Muse для ПК"
 license = "MIT"
@@ -11,6 +11,7 @@ name = "muse"
 path = "src/main.rs"
 
 [dependencies]
+tiny-skia = "0.11"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 egui = "0.38"

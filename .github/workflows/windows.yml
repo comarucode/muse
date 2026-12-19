@@ -1,7 +1,7 @@
 name: Windows
 
 # Builds Muse for PC: Muse.exe with the sources beside it, in one zip.
-# Run it from the Actions tab or push a tag like v1.16.4.
+# Run it from the Actions tab or push a tag like v1.16.5.
 on:
   workflow_dispatch:
   push:

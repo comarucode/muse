@@ -11,18 +11,31 @@ use crate::audio::eq::{Tone, HZ, RANGE};
 use crate::model::time;
 use crate::player::{Repeat, Sleep, State};
 
+/// The mini player: a card of frosted glass floating over the bottom of the
+/// window. It sinks away on the big player, which has its own controls.
 pub fn player_bar(app: &mut App, ui: &mut Ui) {
+    let hide = ui.ctx().animate_bool_with_time_and_easing(egui::Id::new("bar-hide"), app.page == Page::Playing, 0.35, egui::emath::easing::cubic_in_out);
+    if hide >= 0.999 {
+        return;
+    }
+    let h = 104.0 * (1.0 - hide);
     egui::Panel::bottom("bar")
-        .exact_size(92.0)
+        .exact_size(h)
         .resizable(false)
-        .frame(Frame::new().fill(Color32::from_rgb(8, 8, 10)).inner_margin(Margin::symmetric(16, 10)).stroke(Stroke::new(1.0, LINE)))
+        .show_separator_line(false)
+        .frame(Frame::new().fill(BG).inner_margin(Margin { left: 14, right: 14, top: 4, bottom: 12 }))
         .show(ui, |ui| {
-            let full = ui.available_rect_before_wrap();
+            let outer = ui.available_rect_before_wrap();
+            let card = Rect::from_min_size(outer.min, Vec2::new(outer.width(), 88.0));
+            ui.set_clip_rect(ui.clip_rect().intersect(outer.expand2(Vec2::new(14.0, 4.0))));
+            ui.multiply_opacity(1.0 - hide);
+            widgets::glass(ui.painter(), card, 22, true);
             if app.player.current().is_some() {
-                // A faint glow of the cover along the bar.
-                let r = full.expand2(Vec2::new(16.0, 10.0)).shrink(1.0);
-                widgets::vgradient(ui.painter(), r, app.glow().gamma_multiply(0.16), Color32::TRANSPARENT);
+                // A faint glow of the cover inside the card.
+                let p = ui.painter().with_clip_rect(card.shrink(1.0).intersect(ui.clip_rect()));
+                widgets::radial(&p, card.left_center() + Vec2::new(60.0, 0.0), 260.0, app.glow().gamma_multiply(0.35));
             }
+            let full = card.shrink2(Vec2::new(14.0, 10.0));
             let third = full.width() / 3.6;
             let left = Rect::from_min_size(full.min, Vec2::new(third, full.height()));
             let right = Rect::from_min_max(egui::pos2(full.right() - third, full.top()), full.max);
@@ -36,12 +49,19 @@ pub fn player_bar(app: &mut App, ui: &mut Ui) {
 fn now(app: &mut App, ui: &mut Ui) {
     let Some(t) = app.player.current().cloned() else {
         ui.horizontal_centered(|ui| {
-            ui.label(RichText::new("Muse").color(FAINT));
+            let (r, _) = ui.allocate_exact_size(Vec2::splat(62.0), Sense::hover());
+            widgets::paint_cover_seed(ui, &mut app.images, None, 4, r, 14, false);
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.add_space(14.0);
+                ui.label(RichText::new("Тишина").font(font(15.0, 600)).color(TEXT));
+                ui.label(RichText::new("Включи волну или найди песню").font(font(13.0, 400)).color(DIM));
+            });
         });
         return;
     };
     ui.horizontal_centered(|ui| {
-        let r = widgets::cover(ui, &mut app.images, Some(&t), 60.0, 8, false).on_hover_text("Открыть плеер");
+        let r = widgets::cover(ui, &mut app.images, Some(&t), 62.0, 14, false).on_hover_text("Открыть плеер");
         if r.clicked() {
             if app.page == Page::Playing {
                 app.go_back();
@@ -53,9 +73,9 @@ fn now(app: &mut App, ui: &mut Ui) {
         let w = (ui.available_width() - 50.0).max(60.0);
         ui.vertical(|ui| {
             ui.add_space(14.0);
-            let tf = FontId::proportional(14.5);
+            let tf = font(15.0, 600);
             ui.add(egui::Label::new(RichText::new(widgets::elide(ui, &t.title, &tf, w)).font(tf).color(TEXT)).selectable(false));
-            let af = FontId::proportional(12.5);
+            let af = font(13.0, 400);
             let r = ui.add(egui::Label::new(RichText::new(widgets::elide(ui, &t.artist, &af, w)).font(af).color(DIM)).sense(Sense::click()).selectable(false));
             if let Some((name, key)) = t.credits.iter().next() {
                 let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -74,11 +94,11 @@ fn now(app: &mut App, ui: &mut Ui) {
 fn controls(app: &mut App, ui: &mut Ui) {
     let rect = ui.max_rect();
     let cx = rect.center().x;
-    let top = rect.top() + 22.0;
+    let top = rect.top() + 20.0;
     let p = &mut app.player;
     let a = accent(ui);
     // Buttons.
-    let mut btn = |ui: &mut Ui, x: f32, c: char, size: f32, on: bool, tip: &str| -> bool {
+    let btn = |ui: &mut Ui, x: f32, c: char, size: f32, on: bool, tip: &str| -> bool {
         let r = Rect::from_center_size(egui::pos2(x, top), Vec2::splat(size + 14.0));
         let resp = ui.interact(r, ui.id().with(("ctl", c as u32)), Sense::click()).on_hover_text(tip);
         let col = if on { a } else if resp.hovered() { TEXT } else { DIM };
@@ -107,30 +127,15 @@ fn controls(app: &mut App, ui: &mut Ui) {
         p.cycle_repeat();
     }
     // Play.
-    let pr = Rect::from_center_size(egui::pos2(cx, top), Vec2::splat(40.0));
-    let resp = ui.interact(pr, ui.id().with("play"), Sense::click()).on_hover_text("Пауза (Пробел)");
-    let scale = if resp.hovered() { 1.06 } else { 1.0 };
-    ui.painter().circle_filled(pr.center(), 20.0 * scale, a);
     let busy = matches!(p.state, State::Finding | State::Loading) || (p.engine.buffering() && p.playing());
-    let glyph = if p.playing() { ic::PAUSE } else { ic::PLAY };
-    ui.painter().text(pr.center() + Vec2::new(if glyph == ic::PLAY { 1.0 } else { 0.0 }, 0.0), egui::Align2::CENTER_CENTER, glyph.to_string(), FontId::new(19.0, FontFamily::Name("ph-fill".into())), on_accent(a));
-    if busy {
-        let t = ui.input(|i| i.time) as f32;
-        let start = t * 5.0;
-        let pts: Vec<egui::Pos2> = (0..24).map(|k| {
-            let ang = start + k as f32 / 24.0 * 4.2;
-            pr.center() + Vec2::angled(ang) * 24.0
-        }).collect();
-        ui.painter().add(egui::Shape::line(pts, Stroke::new(2.0, a.gamma_multiply(0.8))));
-        ui.ctx().request_repaint_after(Duration::from_millis(30));
-    }
+    let resp = widgets::round_play(ui, "bar", egui::pos2(cx, top), 42.0, p.playing(), busy).on_hover_text("Пауза (Пробел)");
     if resp.clicked() {
         p.toggle();
     }
     // Progress.
     let len = p.length();
     let pos = p.position().min(if len > 0.0 { len } else { f64::MAX });
-    let y = rect.top() + 56.0;
+    let y = rect.top() + 51.0;
     let bar = Rect::from_min_max(egui::pos2(rect.left() + 48.0, y - 8.0), egui::pos2(rect.right() - 48.0, y + 8.0));
     let f = FontId::proportional(11.5);
     ui.painter().text(egui::pos2(bar.left() - 10.0, y), egui::Align2::RIGHT_CENTER, time(pos), f.clone(), DIM);
@@ -172,7 +177,7 @@ fn controls(app: &mut App, ui: &mut Ui) {
     if let Some((text, col)) = note {
         let ff = FontId::proportional(11.0);
         let w = rect.width() - 120.0;
-        let r = Rect::from_center_size(egui::pos2(cx, y + 17.0), Vec2::new(w, 14.0));
+        let r = Rect::from_center_size(egui::pos2(cx, y + 13.0), Vec2::new(w, 13.0));
         ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, widgets::elide(ui, &text, &ff, w), ff, col);
         if matches!(p.state, State::Failed(_)) {
             let rr = ui.interact(r, ui.id().with("retry"), Sense::click()).on_hover_text("Нажми, чтобы попробовать ещё раз");
@@ -218,7 +223,7 @@ fn extras(app: &mut App, ui: &mut Ui) {
     let out = widgets::icon_button(ui, ic::SPEAKER, 18.0, app.settings.device.is_some(), "Куда выводить звук");
     egui::Popup::menu(&out).show(|ui| {
         ui.set_min_width(260.0);
-        ui.label(RichText::new("Куда выводить звук").strong());
+        ui.label(RichText::new("Куда выводить звук").font(font(15.0, 700)));
         ui.add_space(4.0);
         if ui.selectable_label(app.settings.device.is_none(), "Как в системе").clicked() {
             app.settings.device = None;
@@ -257,7 +262,7 @@ fn extras(app: &mut App, ui: &mut Ui) {
     });
     egui::Popup::menu(&more).show(|ui| {
         ui.set_min_width(200.0);
-        ui.label(RichText::new("Таймер сна").strong());
+        ui.label(RichText::new("Таймер сна").font(font(15.0, 700)));
         for m in [15u64, 30, 45, 60, 90] {
             if ui.button(format!("Через {m} минут")).clicked() {
                 app.player.sleep = Sleep::At(Instant::now() + Duration::from_secs(m * 60));
@@ -278,14 +283,14 @@ fn extras(app: &mut App, ui: &mut Ui) {
 
 fn equalizer(app: &mut App, ui: &mut Ui) {
     ui.set_width(360.0);
-    ui.label(RichText::new("Эквалайзер").size(16.0).strong());
+    ui.label(job("Эквалайзер", font(18.0, 700), TEXT, -0.3));
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         for t in Tone::ALL {
             if t == Tone::Custom && app.settings.custom == [0.0; 5] && app.settings.tone != Tone::Custom {
                 continue;
             }
-            if ui.selectable_label(app.settings.tone == t, t.label()).clicked() {
+            if widgets::chip(ui, t.label(), app.settings.tone == t).clicked() {
                 app.settings.tone = t;
                 app.player.engine.set_eq(t.bands(&app.settings.custom));
             }
@@ -322,19 +327,20 @@ fn equalizer(app: &mut App, ui: &mut Ui) {
 }
 
 pub fn right_panel(app: &mut App, ui: &mut Ui) {
-    if app.settings.panel == Panel::None || app.page == Page::Playing && app.settings.panel == Panel::Lyrics {
+    if app.settings.panel == Panel::None || app.page == Page::Playing {
         return;
     }
     egui::Panel::right("right")
         .default_size(340.0)
         .size_range(280.0..=520.0)
         .resizable(true)
-        .frame(Frame::new().fill(SIDE).inner_margin(Margin::symmetric(14, 14)))
+        .show_separator_line(false)
+        .frame(Frame::new().fill(SIDE).inner_margin(Margin::symmetric(16, 18)).stroke(Stroke::NONE))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 for (p, label) in [(Panel::Queue, "Очередь"), (Panel::Lyrics, "Текст")] {
                     let on = app.settings.panel == p;
-                    if ui.add(egui::Button::new(RichText::new(label).color(if on { TEXT } else { DIM }).size(15.0)).fill(if on { HOVER2 } else { Color32::TRANSPARENT })).clicked() {
+                    if widgets::chip(ui, label, on).clicked() {
                         app.settings.panel = p;
                     }
                 }
@@ -394,17 +400,21 @@ fn queue(app: &mut App, ui: &mut Ui) {
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 52.0), Sense::click());
             let on = Some(i) == cur;
             if on {
-                ui.painter().rect_filled(rect, CornerRadius::same(8), HOVER2);
+                ui.painter().rect_filled(rect, CornerRadius::same(12), Color32::from_white_alpha(14));
             } else if resp.hovered() {
-                ui.painter().rect_filled(rect, CornerRadius::same(8), HOVER);
+                ui.painter().rect_filled(rect, CornerRadius::same(12), Color32::from_white_alpha(8));
             }
             let c = Rect::from_min_size(rect.min + Vec2::new(6.0, 6.0), Vec2::splat(40.0));
-            widgets::paint_cover(ui, &mut app.images, Some(t), c, 6, false);
-            let tf = FontId::proportional(13.5);
-            let sf = FontId::proportional(11.5);
+            widgets::paint_cover(ui, &mut app.images, Some(t), c, 9, false);
+            if on {
+                ui.painter().rect_filled(c, CornerRadius::same(9), Color32::from_black_alpha(150));
+                widgets::eq_bars(ui.painter(), c.center(), 14.0, Color32::WHITE, ui.input(|i| i.time), app.player.playing());
+            }
+            let tf = font(14.0, if on { 700 } else { 500 });
+            let sf = font(12.0, 400);
             let tw = rect.width() - 110.0;
             let p = ui.painter();
-            p.text(c.right_center() + Vec2::new(10.0, -8.0), egui::Align2::LEFT_CENTER, widgets::elide(ui, &t.title, &tf, tw), tf, if on { accent(ui) } else { TEXT });
+            p.text(c.right_center() + Vec2::new(10.0, -8.0), egui::Align2::LEFT_CENTER, widgets::elide(ui, &t.title, &tf, tw), tf, TEXT);
             p.text(c.right_center() + Vec2::new(10.0, 9.0), egui::Align2::LEFT_CENTER, widgets::elide(ui, &t.artist, &sf, tw), sf.clone(), DIM);
             p.text(rect.right_center() - Vec2::new(8.0, 0.0), egui::Align2::RIGHT_CENTER, t.length(), sf, FAINT);
             if resp.double_clicked() || (resp.clicked() && !on) {

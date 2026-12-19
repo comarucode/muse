@@ -40,6 +40,7 @@ pub struct Images {
     rx: Receiver<Done>,
     frame: u64,
     ctx: Context,
+    art: super::art::Art,
 }
 
 fn decode(bytes: &[u8], px: u32) -> Option<ColorImage> {
@@ -81,7 +82,7 @@ impl Images {
                 })
                 .unwrap();
         }
-        Images { slots: HashMap::new(), tints: HashMap::new(), queue, rx, frame: 0, ctx }
+        Images { slots: HashMap::new(), tints: HashMap::new(), queue, rx, frame: 0, ctx, art: super::art::Art::new() }
     }
 
     /// Once a frame: takes in what arrived and lets old pictures go.
@@ -113,6 +114,17 @@ impl Images {
         // Requests nobody looked at for a while are dropped.
         let mut q = self.queue.0.lock().unwrap();
         q.truncate(64);
+    }
+
+    /// The phone's generated artwork for [seed].
+    pub fn generated(&mut self, seed: i64) -> TextureHandle {
+        let ctx = self.ctx.clone();
+        self.art.get(&ctx, super::art::style_of(seed), seed)
+    }
+
+    pub fn generated_style(&mut self, style: usize, seed: i64) -> TextureHandle {
+        let ctx = self.ctx.clone();
+        self.art.get(&ctx, style, seed)
     }
 
     /// The cover's colour once the picture has arrived.
