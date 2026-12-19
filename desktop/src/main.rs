@@ -110,7 +110,10 @@ fn main() {
         .with_app_id("muse")
         .with_inner_size([1280.0, 820.0])
         .with_min_inner_size([980.0, 620.0])
-        .with_drag_and_drop(true);
+        .with_drag_and_drop(true)
+        // Muse draws its own frame and buttons.
+        .with_decorations(false)
+        .with_fullscreen(store::read_as::<ui::Settings>("settings").map(|s| s.fullscreen).unwrap_or(true));
     if let Some(i) = icon {
         viewport = viewport.with_icon(std::sync::Arc::new(i));
     }

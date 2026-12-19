@@ -54,6 +54,9 @@ pub mod ic {
     pub const FILE: char = '\u{ea20}';
     pub const PALETTE: char = '\u{e6c8}';
     pub const LIBRARY: char = '\u{e758}';
+    pub const HEADPHONES: char = '\u{e2a6}';
+    pub const MOON: char = '\u{e330}';
+    pub const REFRESH: char = '\u{e036}';
 }
 
 pub fn icon_text(c: char, size: f32, fill: bool) -> RichText {
@@ -689,4 +692,54 @@ pub fn radial(p: &egui::Painter, c: egui::Pos2, r: f32, color: Color32) {
         mesh.add_triangle(base + k, base + k + 1, 1 + k + 1);
     }
     p.add(egui::Shape::mesh(mesh));
+}
+
+/// A popup of frosted glass over [resp] that rises and fades in.
+pub fn glass_popup<R>(resp: &egui::Response, width: f32, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let id = egui::Popup::default_response_id(resp);
+    let open = egui::Popup::is_id_open(&resp.ctx, id);
+    let k = resp.ctx.animate_bool_with_time_and_easing(id.with("rise"), open, 0.26, egui::emath::easing::cubic_out);
+    egui::Popup::from_toggle_button_response(resp)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .align(egui::RectAlign::TOP)
+        .gap(16.0)
+        .frame(egui::Frame::NONE)
+        .show(|ui| {
+            appear(ui, Fx { a: k.max(0.001), dy: (1.0 - k) * 14.0 }, |ui| {
+                egui::Frame::new()
+                    .fill(Color32::from_rgba_premultiplied(16, 16, 19, 246))
+                    .stroke(Stroke::new(1.0, Color32::from_white_alpha(22)))
+                    .corner_radius(CornerRadius::same(24))
+                    .shadow(egui::Shadow { offset: [0, 18], blur: 50, spread: 0, color: Color32::from_black_alpha(200) })
+                    .inner_margin(egui::Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(width);
+                        add(ui)
+                    })
+                    .inner
+            })
+        })
+        .map(|r| r.inner)
+}
+
+/// A popup's head: a bold title and a line under it.
+pub fn popup_head(ui: &mut Ui, title: &str, sub: &str) {
+    ui.label(job(title, font(22.0, 800), TEXT, -0.6));
+    if !sub.is_empty() {
+        ui.add_space(2.0);
+        ui.label(RichText::new(sub).font(font(13.5, 400)).color(DIM));
+    }
+    ui.add_space(14.0);
+}
+
+/// Draws [add] faded in and moved by [offset].
+pub fn slide<R>(ui: &mut Ui, a: f32, offset: Vec2, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if a >= 1.0 && offset == Vec2::ZERO {
+        return add(ui);
+    }
+    ui.with_visual_transform(TSTransform::from_translation(offset), |ui| {
+        ui.multiply_opacity(a.clamp(0.0, 1.0));
+        add(ui)
+    })
+    .inner
 }

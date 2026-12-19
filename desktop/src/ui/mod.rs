@@ -3,6 +3,10 @@
 
 mod art;
 #[allow(deprecated)]
+mod chrome;
+#[allow(deprecated)]
+mod cursor;
+#[allow(deprecated)]
 mod bar;
 mod images;
 mod media;
@@ -49,6 +53,10 @@ pub struct Settings {
     /// Which body the planet is, as on the phone (0 Saturn … 6 Dust).
     pub planet: usize,
     pub backdrop: Backdrop,
+    /// Full screen, or a window.
+    pub fullscreen: bool,
+    /// The words beside the cover in the big player.
+    pub np_lyrics: bool,
 }
 
 /// What is behind the big player.
@@ -76,6 +84,8 @@ impl Default for Settings {
             source: SourcePick::All,
             planet: 0,
             backdrop: Backdrop::Glow,
+            fullscreen: true,
+            np_lyrics: true,
         }
     }
 }
@@ -193,6 +203,12 @@ pub struct App {
     shown: Option<Page>,
     pub planet: planet::Shared,
     pub orbs: HashMap<&'static str, planet::Motion>,
+    cursor: cursor::Cursor,
+    /// When the right panel last changed what it shows.
+    pub panel_since: f64,
+    pub shown_panel: Panel,
+    /// How long the sleep timer was set for, to draw what is left of it.
+    pub sleep_total: Option<Duration>,
     pub images: Images,
     media: Option<media::Media>,
     /// The current cover's colour, eased from song to song.
@@ -249,6 +265,10 @@ impl App {
             shown: None,
             planet: planet::Shared::default(),
             orbs: HashMap::new(),
+            cursor: cursor::Cursor::default(),
+            panel_since: 0.0,
+            shown_panel: Panel::None,
+            sleep_total: None,
             images: Images::new(ctx.clone()),
             media: media::Media::new(cc),
             glow: [40.0, 40.0, 48.0],
@@ -775,7 +795,11 @@ impl App {
                 self.player.cycle_repeat();
             }
             if i.consume_key(cmd, Key::T) {
-                self.settings.panel = if self.settings.panel == Panel::Lyrics { Panel::None } else { Panel::Lyrics };
+                if self.page == Page::Playing {
+                    self.settings.np_lyrics = !self.settings.np_lyrics;
+                } else {
+                    self.settings.panel = if self.settings.panel == Panel::Lyrics { Panel::None } else { Panel::Lyrics };
+                }
             }
             if i.consume_key(cmd, Key::Q) {
                 self.settings.panel = if self.settings.panel == Panel::Queue { Panel::None } else { Panel::Queue };
@@ -936,6 +960,10 @@ impl eframe::App for App {
             self.shown = Some(self.page.clone());
             self.page_since = ctx.input(|i| i.time);
         }
+        if self.settings.panel != Panel::None && self.shown_panel != self.settings.panel {
+            self.shown_panel = self.settings.panel;
+            self.panel_since = ctx.input(|i| i.time);
+        }
         self.images.tick();
         self.ease_glow(ui.ctx());
         self.media_keys();
@@ -957,12 +985,15 @@ impl eframe::App for App {
         };
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
 
+        chrome::under(self, ui);
         bar::player_bar(self, ui);
         pages::sidebar(self, ui);
         bar::right_panel(self, ui);
         pages::central(self, ui);
         pages::dialogs(self, &ctx);
         pages::toasts(self, &ctx);
+        chrome::buttons(self, &ctx);
+        self.cursor.draw(&ctx);
 
         if self.player.playing() || self.searching || self.wave_loading {
             ctx.request_repaint_after(Duration::from_millis(100));

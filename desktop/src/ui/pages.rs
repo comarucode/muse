@@ -1202,8 +1202,12 @@ fn playing(app: &mut App, ui: &mut Ui) {
     let playing = app.player.playing();
     let glow = app.glow();
     let wordless = matches!(app.lyrics.get(&t.id), Some(LyricsState::Ready(Lyrics::None | Lyrics::Instrumental)) | Some(LyricsState::Failed(_)));
-    let right_w = if m.width() > 820.0 { (m.width() * 0.44).min(580.0) } else { 0.0 };
-    let left = Rect::from_min_max(m.min + Vec2::new(0.0, 64.0), egui::pos2(m.right() - right_w - if right_w > 0.0 { 30.0 } else { 0.0 }, m.bottom() - 18.0));
+    // The words come in from the right and the cover moves over for them.
+    let wide = m.width() > 820.0;
+    let full_w = (m.width() * 0.44).min(580.0);
+    let stage = ui.ctx().animate_bool_with_time_and_easing(egui::Id::new("np-stage"), wide && app.settings.np_lyrics, 0.5, egui::emath::easing::cubic_in_out);
+    let right_w = full_w * stage;
+    let left = Rect::from_min_max(m.min + Vec2::new(0.0, 64.0), egui::pos2(m.right() - right_w - 30.0 * stage, m.bottom() - 18.0));
     // The cover in its ring.
     let below = 238.0;
     let side = (left.height() - below).min(left.width() * 0.8).clamp(200.0, 620.0);
@@ -1359,6 +1363,20 @@ fn playing(app: &mut App, ui: &mut Ui) {
     if btn(ui, cx + 170.0, rc_icon, 21.0, app.player.repeat != crate::player::Repeat::Off, false, rtip) {
         app.player.cycle_repeat();
     }
+    // The sleep timer, since the bar is away here, and the words.
+    {
+        let r = Rect::from_center_size(egui::pos2(cx - 250.0, y), Vec2::splat(40.0));
+        let on = app.player.sleep != crate::player::Sleep::Off;
+        let resp = ui.interact(r, ui.id().with("np-sleep"), Sense::click()).on_hover_text(super::bar::sleep_tip(app)).on_hover_cursor(egui::CursorIcon::PointingHand);
+        widgets::paint_icon_button(ui, &resp, r, ic::MOON, 20.0, on, on);
+        if on {
+            ui.painter().circle_filled(r.center() + Vec2::new(0.0, 17.0), 2.2, accent_color());
+        }
+        widgets::glass_popup(&resp, 330.0, |ui| super::bar::sleep_menu(app, ui));
+    }
+    if wide && btn(ui, cx + 250.0, ic::LYRICS, 20.0, app.settings.np_lyrics, false, if app.settings.np_lyrics { "Спрятать текст (Ctrl+T)" } else { "Показать текст (Ctrl+T)" }) {
+        app.settings.np_lyrics = !app.settings.np_lyrics;
+    }
     if let crate::player::State::Failed(e) = &app.player.state {
         let e = format!("Не играет: {e} — нажми, чтобы ещё раз");
         let rr = ui.painter().text(egui::pos2(cx, y + 54.0), egui::Align2::CENTER_CENTER, widgets::elide(ui, &e, &font(12.5, 500), tw), font(12.5, 500), BAD);
@@ -1368,13 +1386,19 @@ fn playing(app: &mut App, ui: &mut Ui) {
     }
 
     // The right side: the words, or what comes next.
-    if right_w > 0.0 {
-        let rr = Rect::from_min_max(egui::pos2(m.right() - right_w, m.top() + 70.0), egui::pos2(m.right(), m.bottom() - 20.0));
+    if stage > 0.01 {
+        let rr = Rect::from_min_max(egui::pos2(m.right() - full_w, m.top() + 70.0), egui::pos2(m.right(), m.bottom() - 20.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rr).layout(Layout::top_down(Align::Min)));
-        if wordless {
-            up_next(app, &mut child);
-        } else {
-            lyrics_view(app, &mut child, &t, app.settings.lyrics_size + 8.0, "big-lyrics");
+        child.set_clip_rect(Rect::from_min_max(egui::pos2(m.right() - right_w - 20.0, room.top()), room.max));
+        widgets::slide(&mut child, stage, Vec2::new((1.0 - stage) * 120.0, 0.0), |ui| {
+            if wordless {
+                up_next(app, ui);
+            } else {
+                lyrics_view(app, ui, &t, app.settings.lyrics_size + 8.0, "big-lyrics");
+            }
+        });
+        if stage < 1.0 {
+            ui.ctx().request_repaint();
         }
     }
 }
@@ -1452,14 +1476,25 @@ pub fn lyrics_view(app: &mut App, ui: &mut Ui, t: &Track, size: f32, id: &str) {
             let cur = lyrics::current(&lines, pos);
             let mut seek = None;
             let manual = app.lyrics_scrolled.is_some_and(|at| at.elapsed() < Duration::from_secs(4));
+            // When these words first showed, for them to come in line by line.
+            let now = ui.input(|i| i.time);
+            let since = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(egui::Id::new(("lyr-since", id, t.id)), || now));
+            let first = cur.unwrap_or(0).saturating_sub(3);
             let out = egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
                 ui.add_space(ui.available_height() * 0.3);
                 for (i, l) in lines.iter().enumerate() {
                     let text = if l.text.is_empty() { "♪".to_string() } else { l.text.clone() };
                     let on = Some(i) == cur;
                     let past = cur.is_some_and(|c| i < c);
-                    let col = if on { TEXT } else if past { Color32::from_white_alpha(70) } else { Color32::from_white_alpha(95) };
-                    let r = ui.add(egui::Label::new(RichText::new(text).font(font(size, if on { 800 } else { 700 })).color(col)).sense(Sense::click()).wrap());
+                    let k = ui.ctx().animate_bool_with_time_and_easing(egui::Id::new(("lyr-on", id, t.id, i)), on, 0.42, egui::emath::easing::cubic_out);
+                    let base = if past { Color32::from_white_alpha(70) } else { Color32::from_white_alpha(95) };
+                    let col = widgets::lerp_color(base, TEXT, k);
+                    let o = ui.cursor().min;
+                    let grow = egui::emath::TSTransform::from_translation(o.to_vec2() + Vec2::new(8.0 * k, 0.0)) * egui::emath::TSTransform::from_scaling(1.0 + 0.045 * k) * egui::emath::TSTransform::from_translation(-o.to_vec2());
+                    let fx = widgets::fx(ui, since, i.saturating_sub(first));
+                    let r = widgets::appear(ui, fx, |ui| {
+                        ui.with_visual_transform(grow, |ui| ui.add(egui::Label::new(RichText::new(text).font(font(size, if k > 0.5 { 800 } else { 700 })).color(col)).sense(Sense::click()).wrap())).inner
+                    });
                     let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
                     if r.clicked() {
                         seek = Some(l.at);
