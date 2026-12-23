@@ -15,7 +15,7 @@ void main() {
     await t.pumpAndSettle();
     if (Streaming.youtubeEnabled) {
       final yt = find.text('YouTube');
-      await t.ensureVisible(yt);
+      await t.scrollUntilVisible(yt, 180);
       await t.tap(yt);
       await t.pumpAndSettle();
       expect(Source.available, isNot(contains(Source.youtube)));
@@ -26,7 +26,7 @@ void main() {
       await t.pumpAndSettle();
       expect(Source.youtube.enabled, isTrue);
     }
-    await t.ensureVisible(find.text('FLAC'));
+    await t.scrollUntilVisible(find.text('FLAC'), 180);
     await t.tap(find.text('FLAC'));
     await t.pumpAndSettle();
     expect(Source.flac.enabled, isFalse);
@@ -38,11 +38,12 @@ void main() {
       HttpOverrides.global = null;
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final dir = await Directory.systemTemp.createTemp();
-      final client = HttpClient();
+      final client = HttpClient()..findProxy = (_) => 'DIRECT';
       final data = Uint8List.fromList(List.generate(2097193, (i) => i % 251));
       var active = 0, peak = 0;
       server.listen((r) async {
         final response = r.response;
+        response.headers.contentType = ContentType('audio', 'mp4');
         final range = r.headers.value('range');
         active++;
         if (active > peak) peak = active;
