@@ -12,7 +12,15 @@ use crate::net;
 
 const CHUNK: u64 = 256 * 1024;
 /// Pieces asked for in one request.
-const SPAN: u64 = 8;
+fn span(url: &str) -> u64 {
+    if net::host(url).ends_with(".googlevideo.com") { 1 } else { 8 }
+}
+
+#[test]
+fn youtube_uses_one_bounded_chunk() {
+    assert_eq!(span("https://rr1.googlevideo.com/videoplayback") * CHUNK, 256 * 1024);
+    assert_eq!(span("https://example.org/song"), 8);
+}
 
 struct State {
     chunks: Vec<Option<Box<[u8]>>>,
@@ -67,6 +75,14 @@ fn request(url: &str, headers: &[(String, String)], from: u64, to: Option<u64>) 
     if !(200..300).contains(&status) {
         return Err(format!("{} · HTTP {status}", net::host(url)));
     }
+    if status == 206 && span(url) == 1 {
+        let range = res.headers().get("content-range").and_then(|v| v.to_str().ok());
+        if !range.is_some_and(|r| r.starts_with(&format!("bytes {from}-"))) {
+            return Err("YouTube вернул неверное смещение".into());
+        }
+    } else if from != 0 && status == 200 {
+        return Err("Сервер проигнорировал смещение".into());
+    }
     Ok(res)
 }
 
@@ -80,7 +96,7 @@ fn total_of(res: &ureq::http::Response<ureq::Body>) -> Option<u64> {
 
 impl HttpSource {
     pub fn open(url: &str, headers: Vec<(String, String)>) -> net::Res<HttpSource> {
-        let first = request(url, &headers, 0, Some(CHUNK * SPAN - 1))?;
+        let first = request(url, &headers, 0, Some(CHUNK * span(url) - 1))?;
         let ranged = first.status().as_u16() == 206;
         let len = total_of(&first).ok_or_else(|| format!("{}: не сказал размер файла", net::host(url)))?;
         if len == 0 {
@@ -159,6 +175,7 @@ fn download(sh: Arc<Shared>, url: String, headers: Vec<(String, String)>, first:
         return;
     }
     let mut first = Some(first);
+    let batch = span(&url) as usize;
     let mut errors = 0;
     loop {
         let start = {
@@ -175,7 +192,7 @@ fn download(sh: Arc<Shared>, url: String, headers: Vec<(String, String)>, first:
         let mut count = 0;
         {
             let st = sh.st.lock().unwrap();
-            while start + count < n && count < SPAN as usize && st.chunks[start + count].is_none() {
+            while start + count < n && count < batch && st.chunks[start + count].is_none() {
                 count += 1;
             }
         }

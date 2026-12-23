@@ -199,7 +199,7 @@ pub fn artist(channel: &str) -> Res<(String, Option<String>, Vec<Track>)> {
 
 // ---------------------------------------------------------------- audio
 
-const VISION_UA: &str = "com.google.visionos.youtube/1.02(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; US)";
+pub(super) const VISION_UA: &str = "com.google.visionos.youtube/1.02(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; US)";
 const LETTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 static VISITOR: Mutex<Option<(String, Instant)>> = Mutex::new(None);

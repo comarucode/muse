@@ -318,7 +318,7 @@ pub fn resolve(t: &Track) -> Res<Playable> {
         let first = if enabled(Source::YouTube) { yt::audio(id) } else { Err("YouTube отключён".into()) };
         match first {
             Ok(url) => {
-                return Ok(Playable { input: url_input(url, false, Some("m4a")), provider: "YouTube".into(), format: Some("AAC".into()), stand_in: None })
+                return Ok(Playable { input: Input::Url { url, headers: vec![("User-Agent".into(), yt::VISION_UA.into())], hls: false, hint: Some("m4a".into()) }, provider: "YouTube".into(), format: Some("AAC".into()), stand_in: None })
             }
             Err(refused) => {
                 let other = find_elsewhere(t, &["YouTube"]).map_err(|_| refused.clone())?;

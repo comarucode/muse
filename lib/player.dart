@@ -660,7 +660,7 @@ class Player extends ChangeNotifier {
           .setAudioSource(
             source.hls
                 ? HlsAudioSource(uri, headers: headers)
-                : Platform.isAndroid &&
+                : (Platform.isAndroid || Platform.isIOS) &&
                       local == null &&
                       source.info.provider == 'YouTube'
                 ? YouTubeAudio.open(uri, headers)
