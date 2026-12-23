@@ -637,10 +637,37 @@ class _SourcesSettingsState extends State<SourcesSettings> {
                 ),
                 Divider(height: 1, color: hairline),
               ],
-              row(CupertinoIcons.play_rectangle, 'YouTube', 'Всегда включён'),
-              Divider(height: 1, color: hairline),
-              row(CupertinoIcons.cloud, 'SoundCloud', 'Всегда включён'),
-              Divider(height: 1, color: hairline),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+                child: Text('Поиск и воспроизведение', style: type(18, weight: 650)),
+              ),
+              for (final s in [...Source.audio,
+                if (Accounts.instance.connected(Service.spotify)) Source.spotify,
+                Source.flac]) ...[
+                row(
+                  switch(s) {
+                    Source.youtube => CupertinoIcons.play_rectangle,
+                    Source.soundcloud => CupertinoIcons.cloud,
+                    Source.vk => CupertinoIcons.music_albums,
+                    Source.spotify => CupertinoIcons.circle_grid_hex,
+                    Source.flac => CupertinoIcons.waveform,
+                    _ => CupertinoIcons.music_note_2,
+                  },
+                  s.label,
+                  s.locked ? 'Чтобы отключить, включите другой источник звука'
+                    : s == Source.flac ? 'Отдельный поиск в Internet Archive'
+                    : s == Source.spotify ? 'Только каталог'
+                    : s.enabled ? 'Включён' : 'Выключен',
+                  trailing: CupertinoSwitch(
+                    value: s.enabled,
+                    activeTrackColor: white,
+                    thumbColor: s.enabled ? ink : white,
+                    onChanged: s.locked ? null : (_) => setState(s.toggle),
+                  ),
+                  onTap: s.locked ? null : () => setState(s.toggle),
+                ),
+                Divider(height: 1, color: hairline),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
                 child: Text(

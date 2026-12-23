@@ -180,10 +180,16 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    Source.changes.addListener(_sourcesChanged);
     Store.read('searches').then((v) {
       if (mounted && v is List)
         setState(() => _past = v.cast<String>().toList());
     });
+  }
+
+  void _sourcesChanged() {
+    if (!_source.enabled || (_source != Source.flac && !Source.available.contains(_source))) _source = Source.all;
+    _changed(_field.text);
   }
 
   /// Ask the network after the user stops typing for a moment.
@@ -259,6 +265,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     _debounce?.cancel();
     _answers?.cancel();
+    Source.changes.removeListener(_sourcesChanged);
     _field.dispose();
     super.dispose();
   }
@@ -279,7 +286,7 @@ class _SearchScreenState extends State<SearchScreen> {
           : (t.endpoint?.startsWith('sp:') ?? false)
           ? Source.spotify
           : Source.soundcloud;
-      return (_source == Source.all || _source == provider) &&
+      return provider.enabled && (_source == Source.all || _source == provider) &&
           '${t.title} ${t.artist} ${t.genre}'.toLowerCase().contains(q);
     }).toList();
     final seen = {for (final t in local) t.id};

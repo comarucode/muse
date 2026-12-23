@@ -278,7 +278,7 @@ class Downloads extends ChangeNotifier {
                   }
                 },
                 quality: profile,
-                concurrency: attempt == 0 ? 4 : 1,
+                concurrency: attempt == 0 ? (source.hls ? 6 : 4) : 1,
                 received: (n) {
                   if (ticket != epoch) throw const FormatException();
                   final refresh =
@@ -492,6 +492,56 @@ Future<int> saveAudio(
 
   Uri uri = Uri.parse(address);
   if (!hls) {
+    // Signed media URLs can advertise the exact object length. Only
+    // assemble ranges if every server response confirms the same size.
+    final size = int.tryParse(uri.queryParameters['clen'] ?? '') ?? 0;
+    if (size >= 2097152 && concurrency > 1) {
+      if (limit != null && size > limit) throw const FormatException('limit');
+      final parts = concurrency.clamp(2, 4);
+      final files = [for (var i = 0; i < parts; i++) File('${dir.path}/range-$i')];
+      Future<void> fetch(int i) async {
+        final start = size * i ~/ parts;
+        final stop = size * (i + 1) ~/ parts;
+        final request = await client.getUrl(uri);
+        headers.forEach(request.headers.set);
+        request.headers.set('Range', 'bytes=$start-${stop - 1}');
+        final response = await request.close().timeout(const Duration(seconds: 10));
+        if (response.statusCode != 206 ||
+            response.headers.value('content-range') != 'bytes $start-${stop - 1}/$size' ||
+            (response.headers.contentType?.mimeType.startsWith('text/') ?? false)) {
+          await response.listen(null).cancel();
+          throw const HttpException('Invalid range');
+        }
+        var count = 0;
+        await response.timeout(const Duration(seconds: 10)).map((bytes) {
+          count += bytes.length;
+          if (count > stop - start) throw const HttpException('Oversized range');
+          total += bytes.length;
+          received?.call(total);
+          progress(total / size);
+          return bytes;
+        }).pipe(files[i].openWrite());
+        if (count != stop - start) throw const HttpException('Incomplete range');
+      }
+      try {
+        await Future.wait(List.generate(parts, fetch));
+        final output = File('${dir.path}/audio.bin').openWrite();
+        try {
+          for (final file in files) {
+            await output.addStream(file.openRead());
+          }
+        } finally {
+          await output.close();
+        }
+        return total;
+      } on HttpException {
+        total = 0;
+      } finally {
+        for (final file in files) {
+          if (await file.exists()) await file.delete();
+        }
+      }
+    }
     await write(uri, 'audio.bin');
     return total;
   }

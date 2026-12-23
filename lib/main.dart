@@ -60,6 +60,8 @@ Future<void> main() async {
   } catch (e) {
     debugPrint("muse: offline storage unavailable: $e");
   }
+  await Accounts.instance.load();
+  await Source.load();
   final repository = LiveRepository();
   final cached = await repository.cached();
   // The very first launch needs the network: say so until it answers.
@@ -75,7 +77,7 @@ Future<void> main() async {
   await Taste.instance.load();
   await Sound.instance.load();
   await Playlists.instance.load();
-  await Accounts.instance.load();
+
   await LyricsPrefs.instance.load();
   unawaited(AudioOutput.instance.refresh());
   final saved = await Store.read('likes');

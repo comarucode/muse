@@ -85,16 +85,43 @@ enum Source {
   const Source(this.label);
   final String label;
 
+  static final changes = ValueNotifier<int>(0);
+  static final _off = <Source>{};
+  bool get enabled => !_off.contains(this);
+  static Iterable<Source> get audio => [
+    if (Streaming.youtubeEnabled) youtube, soundcloud,
+    if (Accounts.instance.connected(Service.yandex) && Streaming.youtubeEnabled) yandex,
+    if (Accounts.instance.connected(Service.vk) && Streaming.youtubeEnabled) vk,
+  ];
+  bool get locked => enabled && audio.contains(this) && audio.where((s)=>s.enabled).length == 1;
+  static void reconcile() {
+    if (!audio.any((s)=>s.enabled)) _off.remove(soundcloud);
+    Streaming._ahead.clear();
+    changes.value++;
+  }
+  static Future<void> load() async {
+    final saved = await Store.read('disabled_sources');
+    if(saved is List) _off.addAll(values.where((s)=>s != all && saved.contains(s.name)));
+    Accounts.instance.addListener(reconcile);
+    reconcile();
+  }
+  void toggle() {
+    if (locked || this == all) return;
+    if (!_off.remove(this)) _off.add(this);
+    reconcile();
+    Store.write('disabled_sources', [for(final s in _off) s.name]);
+  }
+
   /// Yandex Music is a source once the user signs in (personal build only).
-  static bool get yandexOn =>
+  static bool get yandexOn => yandex.enabled &&
       Streaming.youtubeEnabled && Accounts.instance.connected(Service.yandex);
 
   /// VK plays its own audio once the user signs in (personal build only).
-  static bool get vkOn =>
+  static bool get vkOn => vk.enabled &&
       Streaming.youtubeEnabled && Accounts.instance.connected(Service.vk);
 
   /// Spotify lends its catalogue; the songs play from the other sources.
-  static bool get spotifyOn =>
+  static bool get spotifyOn => spotify.enabled &&
       Streaming.youtubeEnabled && Accounts.instance.connected(Service.spotify);
 
   static List<Source> get available => [
@@ -102,8 +129,8 @@ enum Source {
     if (yandexOn) yandex,
     if (vkOn) vk,
     if (spotifyOn) spotify,
-    if (Streaming.youtubeEnabled) youtube,
-    soundcloud,
+    if (Streaming.youtubeEnabled && youtube.enabled) youtube,
+    if(soundcloud.enabled) soundcloud,
   ];
 
   /// The sources that also have artists and albums to browse.
@@ -217,6 +244,7 @@ class Streaming {
   }
 
   static Future<List<Track>> soundcloudTrending() async {
+    if (!Source.soundcloud.enabled) return const [];
     final json = await _scJson(
       (id) =>
           '$_sc/charts?kind=trending&genre=soundcloud%3Agenres%3Aall-music'
@@ -229,6 +257,7 @@ class Streaming {
   }
 
   static Future<List<Track>> soundcloudSearch(String query) async {
+    if (!Source.soundcloud.enabled) return const [];
     final q = Uri.encodeQueryComponent(query);
     final json = await _scJson(
       (id) => '$_sc/search/tracks?q=$q&limit=30&offset=0&client_id=$id',
@@ -428,6 +457,7 @@ class Streaming {
 
   /// Songs from YouTube Music: the official releases, in studio quality.
   static Future<List<Track>> youtubeSearch(String query) async {
+    if (!Source.youtube.enabled) return const [];
     final json = await _post('$_yt/search?prettyPrint=false', {
       'context': {
         'client': {
@@ -521,7 +551,7 @@ class Streaming {
       // No NewPipe on the iPhone: the visionOS client straight from Dart,
       // with one more go when YouTube answers oddly.
       try {
-        return await YouTubeDirect.audio(videoId);
+        return await YouTubeDirect.audio(videoId).timeout(const Duration(seconds: 6));
       } catch (e) {
         debugPrint('muse: youtube on iOS: $e');
         return YouTubeDirect.audio(videoId);
@@ -529,10 +559,10 @@ class Streaming {
     }
     if (_quick) {
       try {
-        final url = await _ytChannel.invokeMethod<String>('quick', videoId);
+        final url = await _ytChannel.invokeMethod<String>('quick', videoId).timeout(const Duration(seconds: 4));
         if (url != null && url.isNotEmpty) {
           if (!_trusted) {
-            await _probe(url);
+            await _probe(url).timeout(const Duration(seconds: 3));
             _trusted = true;
           } else {
             // Checked behind the listener's back: no need to wait for it.
@@ -547,14 +577,14 @@ class Streaming {
         }
       } on HttpException catch (e) {
         debugPrint('muse: quick youtube address is cut off: $e');
-        _quick = false;
+        if (e.message.contains("403") || e.message.contains("410")) _quick = false;
       } catch (e) {
         debugPrint('muse: quick youtube failed: $e');
       }
     }
     final url = await _ytChannel.invokeMethod<String>('stream', videoId);
     if (url == null || url.isEmpty) throw const HttpException('no stream url');
-    await _probe(url);
+    await _probe(url).timeout(const Duration(seconds: 3));
     return url;
   }
 
@@ -570,7 +600,7 @@ class Streaming {
     await res.take(1).timeout(const Duration(seconds: 5)).drain<void>();
     debugPrint('muse: probe deep range -> HTTP ${res.statusCode}');
     // 416: the file is shorter than that, which is fine.
-    if (res.statusCode == 403 || res.statusCode == 410) {
+    if (res.statusCode != 200 && res.statusCode != 206 && res.statusCode != 416) {
       throw HttpException('YouTube refused the stream (${res.statusCode})');
     }
   }
@@ -579,6 +609,7 @@ class Streaming {
     String query, [
     Source source = Source.all,
   ]) async* {
+    if (!source.enabled) return;
     if (source == Source.flac) {
       yield await ArchiveAudio.search(query)
           .timeout(const Duration(seconds: 18));
@@ -612,8 +643,8 @@ class Streaming {
       if (Source.vkOn) () => Accounts.instance.vkSearch(query),
       // Without a proof-of-origin token YouTube serves only the first minute
       // of a track, so it is searched only in the personal build.
-      if (youtubeEnabled) () => youtubeSearch(query),
-      () => soundcloudSearch(query),
+      if (youtubeEnabled && Source.youtube.enabled) () => youtubeSearch(query),
+      if(Source.soundcloud.enabled) () => soundcloudSearch(query),
     ];
     final found = List<List<Track>>.filled(asks.length, const []);
     final answers = StreamController<void>();
@@ -698,13 +729,13 @@ class Streaming {
   /// related tracks. Other sources are first found on one of the two.
   static Future<List<Track>> related(Track seed) async {
     final e = seed.endpoint ?? '';
-    if (youtubeEnabled && e.startsWith('yt:')) {
+    if (youtubeEnabled && Source.youtube.enabled && e.startsWith('yt:')) {
       return youtubeRadio(e.substring(3));
     }
-    var id = RegExp(r'soundcloud:tracks:(\d+)').firstMatch(e)?.group(1);
+    var id = !Source.soundcloud.enabled ? null : RegExp(r'soundcloud:tracks:(\d+)').firstMatch(e)?.group(1);
     if (id == null) {
       final query = '${seed.artist.split(',').first} ${seed.title}';
-      if (youtubeEnabled) {
+      if (youtubeEnabled && Source.youtube.enabled) {
         final same = await youtubeSearch(query);
         if (same.isEmpty) return const [];
         return youtubeRadio(same.first.endpoint!.substring(3));
@@ -1004,9 +1035,9 @@ class Streaming {
   static List<String> standIns(Track t, Set<String> tried) => [
     for (final s in [
       if (Source.yandexOn) 'Яндекс Музыка',
-      if (youtubeEnabled) 'YouTube',
+      if (youtubeEnabled && Source.youtube.enabled) 'YouTube',
       if (Source.vkOn) 'ВК',
-      'SoundCloud',
+      if(Source.soundcloud.enabled) 'SoundCloud',
     ])
       if (s != sourceName(t) && !tried.contains(s)) s,
   ];
@@ -1123,8 +1154,17 @@ class Streaming {
   ]) async {
     final e = t.endpoint!;
     if (ArchiveAudio.owns(t)) {
+      if (!Source.flac.enabled) throw StateError('FLAC disabled');
       await ArchiveAudio.verify(e);
       return (url: e, hls: false, info: audioInfo(t));
+    }
+    if ((e.startsWith('yt:') && !Source.youtube.enabled) ||
+        (e.startsWith(_sc) && !Source.soundcloud.enabled) ||
+        (e.startsWith('ya:') && !Source.yandex.enabled) ||
+        (e.startsWith('vk:') && !Source.vk.enabled) ||
+        (e.startsWith('sp:') && !Source.spotify.enabled)) {
+      if (!allowFallback) throw StateError('Source disabled');
+      return alternative(t, <String>{});
     }
     if (youtubeEnabled && e.startsWith('yt:')) {
       try {
@@ -1133,7 +1173,7 @@ class Streaming {
           1 => 'mid:',
           _ => '',
         };
-        final url = await _youtubeUrl(prefix + e.substring(3));
+        final url = await _youtubeUrl(prefix + e.substring(3)).timeout(const Duration(seconds: 12));
         return (
           url: url,
           hls: false,
@@ -1349,8 +1389,8 @@ class Streaming {
     final query = _query(t);
     final found = [
       for (final l in await Future.wait([
-        if (youtubeEnabled && withYoutube) youtubeSearch(query),
-        soundcloudSearch(query),
+        if (youtubeEnabled && Source.youtube.enabled && withYoutube) youtubeSearch(query),
+        if(Source.soundcloud.enabled) soundcloudSearch(query),
       ]))
         ...l.where((c) => !c.locked),
     ];
