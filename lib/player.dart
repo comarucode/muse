@@ -1,3 +1,4 @@
+import 'youtube_audio.dart';
 import 'downloads.dart';
 
 import 'package:clock/clock.dart' as timing;
@@ -659,6 +660,10 @@ class Player extends ChangeNotifier {
           .setAudioSource(
             source.hls
                 ? HlsAudioSource(uri, headers: headers)
+                : Platform.isAndroid &&
+                      local == null &&
+                      source.info.provider == 'YouTube'
+                ? YouTubeAudio.open(uri, headers)
                 : AudioSource.uri(uri, headers: headers),
             initialPosition: initial,
           )
