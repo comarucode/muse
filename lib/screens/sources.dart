@@ -26,7 +26,7 @@ class _SourcePickerState extends State<SourcePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final sources = [...Source.available, if(Source.flac.enabled) Source.flac];
+    final sources = [...Source.available, if (Source.flac.enabled) Source.flac];
     // Segment widths follow their labels, so the pill can glide between
     // exact positions.
     final scaler = MediaQuery.textScalerOf(context);

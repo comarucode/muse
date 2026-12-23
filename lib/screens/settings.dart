@@ -171,14 +171,17 @@ class SettingsScreen extends StatelessWidget {
               ),
               title: Text('Источники', style: type(17, weight: 550)),
               subtitle: ListenableBuilder(
-                listenable: Accounts.instance,
+                listenable: Listenable.merge([
+                  Accounts.instance,
+                  Source.changes,
+                ]),
                 builder: (_, _) => Text(
                   [
                     if (Source.yandexOn) 'Яндекс',
                     if (Source.vkOn) 'ВК',
                     if (Source.spotifyOn) 'Spotify',
-                    'YouTube',
-                    'SoundCloud',
+                    if (Source.youtube.enabled) 'YouTube',
+                    if (Source.soundcloud.enabled) 'SoundCloud',
                   ].join(', '),
                   style: type(13, color: dim),
                 ),
@@ -639,13 +642,19 @@ class _SourcesSettingsState extends State<SourcesSettings> {
               ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-                child: Text('Поиск и воспроизведение', style: type(18, weight: 650)),
+                child: Text(
+                  'Поиск и воспроизведение',
+                  style: type(18, weight: 650),
+                ),
               ),
-              for (final s in [...Source.audio,
-                if (Accounts.instance.connected(Service.spotify)) Source.spotify,
-                Source.flac]) ...[
+              for (final s in [
+                ...Source.audio,
+                if (Accounts.instance.connected(Service.spotify))
+                  Source.spotify,
+                Source.flac,
+              ]) ...[
                 row(
-                  switch(s) {
+                  switch (s) {
                     Source.youtube => CupertinoIcons.play_rectangle,
                     Source.soundcloud => CupertinoIcons.cloud,
                     Source.vk => CupertinoIcons.music_albums,
@@ -654,10 +663,15 @@ class _SourcesSettingsState extends State<SourcesSettings> {
                     _ => CupertinoIcons.music_note_2,
                   },
                   s.label,
-                  s.locked ? 'Чтобы отключить, включите другой источник звука'
-                    : s == Source.flac ? 'Отдельный поиск в Internet Archive'
-                    : s == Source.spotify ? 'Только каталог'
-                    : s.enabled ? 'Включён' : 'Выключен',
+                  s.locked
+                      ? 'Чтобы отключить, включите другой источник звука'
+                      : s == Source.flac
+                      ? 'Отдельный поиск в Internet Archive'
+                      : s == Source.spotify
+                      ? 'Только каталог'
+                      : s.enabled
+                      ? 'Включён'
+                      : 'Выключен',
                   trailing: CupertinoSwitch(
                     value: s.enabled,
                     activeTrackColor: white,

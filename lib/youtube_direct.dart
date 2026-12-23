@@ -58,14 +58,24 @@ class YouTubeDirect {
       ..contentType = ContentType.json;
     req.add(utf8.encode(jsonEncode(body)));
     final res = await req.close().timeout(const Duration(seconds: 15));
-    final text = await res.transform(utf8.decoder).join();
+    final text = await res
+        .timeout(const Duration(seconds: 5))
+        .transform(utf8.decoder)
+        .join();
     if (res.statusCode != 200) {
       throw HttpException('youtube ${res.statusCode}');
     }
     return jsonDecode(text) as Map<String, dynamic>;
   }
 
-  static Future<String> _visitorData() async {
+  static Future<String>? _pendingVisitor;
+  static Future<String> _visitorData() => _pendingVisitor ??= _loadVisitor()
+      .timeout(const Duration(seconds: 5))
+      .whenComplete(() {
+        _pendingVisitor = null;
+      });
+
+  static Future<String> _loadVisitor() async {
     final v = _visitor;
     if (v != null && DateTime.now().difference(_visitorAt).inHours < 6) {
       return v;

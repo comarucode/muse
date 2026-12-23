@@ -188,7 +188,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _sourcesChanged() {
-    if (!_source.enabled || (_source != Source.flac && !Source.available.contains(_source))) _source = Source.all;
+    if (!_source.enabled ||
+        (_source != Source.flac && !Source.available.contains(_source)))
+      _source = Source.all;
     _changed(_field.text);
   }
 
@@ -286,7 +288,8 @@ class _SearchScreenState extends State<SearchScreen> {
           : (t.endpoint?.startsWith('sp:') ?? false)
           ? Source.spotify
           : Source.soundcloud;
-      return provider.enabled && (_source == Source.all || _source == provider) &&
+      return provider.enabled &&
+          (_source == Source.all || _source == provider) &&
           '${t.title} ${t.artist} ${t.genre}'.toLowerCase().contains(q);
     }).toList();
     final seen = {for (final t in local) t.id};
