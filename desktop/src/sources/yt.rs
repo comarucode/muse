@@ -118,6 +118,7 @@ fn rows_with(j: &Value, any_length: bool) -> Vec<Track> {
 }
 
 pub fn search(q: &str) -> Res<Vec<Track>> {
+    if !super::enabled(super::Source::YouTube) { return Ok(vec![]); }
     // The "Songs" filter.
     let j = music_post("search", json!({"query": q, "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA=="}))?;
     let found = rows(&j);
@@ -132,6 +133,7 @@ pub fn search(q: &str) -> Res<Vec<Track>> {
 }
 
 pub fn radio(video: &str) -> Res<Vec<Track>> {
+    if !super::enabled(super::Source::YouTube) { return Ok(vec![]); }
     let j = music_post("next", json!({"videoId": video, "playlistId": format!("RDAMVM{video}"), "isAudioOnly": true}))?;
     let mut found = vec![];
     walk(&j, &mut |m| {

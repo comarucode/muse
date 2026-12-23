@@ -85,7 +85,7 @@ pub fn get_json(url: &str, headers: &[(&str, &str)]) -> Res<Value> {
 }
 
 pub fn post_json(url: &str, body: &Value, headers: &[(&str, &str)]) -> Res<Value> {
-    let mut req = agent().post(url).header("Content-Type", "application/json");
+    let mut req = agent().post(url).config().timeout_global(Some(Duration::from_secs(8))).build().header("Content-Type", "application/json");
     for (k, v) in headers {
         req = req.header(*k, *v);
     }

@@ -49,6 +49,7 @@ pub struct Settings {
     pub repeat: crate::player::Repeat,
     pub panel: Panel,
     pub lyrics_size: f32,
+    pub enabled_sources: SourcePick,
     pub source: SourcePick,
     /// Which body the planet is, as on the phone (0 Saturn … 6 Dust).
     pub planet: usize,
@@ -81,6 +82,7 @@ impl Default for Settings {
             repeat: Default::default(),
             panel: Panel::Queue,
             lyrics_size: 22.0,
+            enabled_sources: SourcePick::All,
             source: SourcePick::All,
             planet: 0,
             backdrop: Backdrop::Glow,
@@ -243,6 +245,7 @@ impl App {
         let ctx = cc.egui_ctx.clone();
         theme::install(&ctx);
         let settings: Settings = store::read_as("settings").unwrap_or_default();
+        sources::set_enabled(settings.enabled_sources.source());
         theme::set_accent(settings.accent);
         let mut player = Player::new(settings.device.clone());
         player.set_ctx(ctx.clone());

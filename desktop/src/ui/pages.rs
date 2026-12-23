@@ -769,6 +769,7 @@ fn search(app: &mut App, ui: &mut Ui) {
     ui.add_space(14.0);
     ui.horizontal(|ui| {
         for (s, label) in [(SourcePick::All, "Везде"), (SourcePick::YouTube, "YouTube Music"), (SourcePick::SoundCloud, "SoundCloud")] {
+            if s != SourcePick::All && !crate::sources::enabled(s.source()) { continue; }
             let on = app.source == s;
             if widgets::chip(ui, label, on).clicked() && !on {
                 app.source = s;
@@ -1045,6 +1046,26 @@ fn settings(app: &mut App, ui: &mut Ui) {
             });
             ui.add_space(12.0);
         };
+        card(ui, "Источники", &mut |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (s, other) in [(SourcePick::YouTube, SourcePick::SoundCloud), (SourcePick::SoundCloud, SourcePick::YouTube)] {
+                    let only = app.settings.enabled_sources == s;
+                    let on = app.settings.enabled_sources != other;
+                    ui.add_enabled_ui(!only, |ui| {
+                        if widgets::chip(ui, s.source().label(), on).clicked() {
+                            let next = if on { other } else { SourcePick::All };
+                            app.settings.enabled_sources = next;
+                            crate::sources::set_enabled(next.source());
+                            app.source = SourcePick::All;
+                            app.settings.source = app.source;
+                            app.results.clear();
+                            app.search();
+                        }
+                    });
+                }
+            });
+            ui.label(RichText::new("Оставьте включённым хотя бы один источник звука").color(DIM));
+        });
         card(ui, "Звук", &mut |ui| {
             ui.horizontal(|ui| {
                 ui.label("Куда выводить:");

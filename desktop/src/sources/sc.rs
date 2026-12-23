@@ -165,11 +165,13 @@ pub fn track(o: &Value, keep_locked: bool) -> Option<Track> {
 }
 
 pub fn search(q: &str) -> Res<Vec<Track>> {
+    if !super::enabled(super::Source::SoundCloud) { return Ok(vec![]); }
     let j = json(|c| format!("{API}/search/tracks?q={}&limit=40&offset=0&client_id={c}", enc(q)))?;
     Ok(j["collection"].as_array().map(|a| a.iter().filter_map(|o| track(o, true)).collect()).unwrap_or_default())
 }
 
 pub fn trending() -> Res<Vec<Track>> {
+    if !super::enabled(super::Source::SoundCloud) { return Ok(vec![]); }
     let j = json(|c| format!("{API}/charts?kind=trending&genre=soundcloud%3Agenres%3Aall-music&limit=50&client_id={c}"))?;
     Ok(j["collection"].as_array().map(|a| a.iter().filter_map(|o| track(&o["track"], false)).collect()).unwrap_or_default())
 }
@@ -181,6 +183,7 @@ pub fn sc_id(endpoint: &str) -> Option<String> {
 }
 
 pub fn related(id: &str) -> Res<Vec<Track>> {
+    if !super::enabled(super::Source::SoundCloud) { return Ok(vec![]); }
     let j = json(|c| format!("{API}/tracks/{id}/related?limit=30&client_id={c}"))?;
     Ok(j["collection"].as_array().map(|a| a.iter().filter_map(|o| track(o, false)).collect()).unwrap_or_default())
 }

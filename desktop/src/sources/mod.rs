@@ -24,6 +24,14 @@ pub enum Source {
     SoundCloud,
 }
 
+use std::sync::atomic::{AtomicU8, Ordering};
+static ENABLED: AtomicU8 = AtomicU8::new(Source::All as u8);
+pub fn set_enabled(s: Source) { ENABLED.store(s as u8, Ordering::Relaxed); }
+pub fn enabled(s: Source) -> bool {
+    let pick = ENABLED.load(Ordering::Relaxed);
+    pick == Source::All as u8 || pick == s as u8
+}
+
 impl Source {
     pub fn label(self) -> &'static str {
         match self {
@@ -37,6 +45,8 @@ impl Source {
 /// Searches; with [Source::All] both services at once, taking turns in the
 /// list so that each is visible near the top.
 pub fn search(q: &str, src: Source) -> Res<Vec<Track>> {
+    let src = if !enabled(Source::YouTube) { Source::SoundCloud }
+        else if !enabled(Source::SoundCloud) { Source::YouTube } else { src };
     let found = match src {
         Source::YouTube => vec![yt::search(q)?],
         Source::SoundCloud => vec![sc::search(q)?],
@@ -178,7 +188,7 @@ pub fn find_elsewhere(t: &Track, skip: &[&str]) -> Res<Track> {
     let mut last = String::from("не нашлось");
     let mut offered: Vec<Track> = vec![];
     for (name, f) in [("YouTube", yt::search as fn(&str) -> Res<Vec<Track>>), ("SoundCloud", sc::search)] {
-        if skip.contains(&name) {
+        if skip.contains(&name) || !enabled(if name == "YouTube" { Source::YouTube } else { Source::SoundCloud }) {
             continue;
         }
         match f(&q) {
@@ -305,7 +315,7 @@ pub fn resolve(t: &Track) -> Res<Playable> {
         return Ok(Playable { input: Input::File(path.into()), provider: "Файл".into(), format: t.format.clone(), stand_in: None });
     }
     if let Some(id) = e.strip_prefix("yt:") {
-        let first = yt::audio(id).or_else(|_| yt::audio(id));
+        let first = if enabled(Source::YouTube) { yt::audio(id) } else { Err("YouTube отключён".into()) };
         match first {
             Ok(url) => {
                 return Ok(Playable { input: url_input(url, false, Some("m4a")), provider: "YouTube".into(), format: Some("AAC".into()), stand_in: None })
@@ -320,6 +330,12 @@ pub fn resolve(t: &Track) -> Res<Playable> {
     }
     if e.starts_with("ya:") || e.starts_with("vk:") || e.starts_with("sp:") || e.contains("audius.co/") || e.is_empty() {
         let other = find_elsewhere(t, &[])?;
+        let mut p = resolve(&other)?;
+        p.stand_in = Some(other);
+        return Ok(p);
+    }
+    if e.contains("soundcloud.com") && !enabled(Source::SoundCloud) {
+        let other = find_elsewhere(t, &["SoundCloud"])?;
         let mut p = resolve(&other)?;
         p.stand_in = Some(other);
         return Ok(p);
