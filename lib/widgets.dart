@@ -173,7 +173,7 @@ class TrackRow extends StatelessWidget {
     this.index = 99,
     this.playlistOrigin,
   });
-  final Object? playlistOrigin;
+  final String? playlistOrigin;
   final Track track;
   final List<Track> queue;
   final int index;

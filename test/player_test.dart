@@ -46,6 +46,7 @@ void main() {
       ..restore({
         'queue': [track(1).toJson(), track(2).toJson()],
         'current': track(2).toJson(),
+        'playlistOrigin': 'own:42',
         'position': 65000,
         'shuffle': true,
         'repeat': false,
@@ -53,6 +54,7 @@ void main() {
     expect(player.current.title, 'Song 2');
     expect(player.position, const Duration(seconds: 65));
     expect(player.playing, false);
+    expect(player.playlistOrigin, 'own:42');
     expect(player.shuffle, true);
     expect(player.queue.length, 2);
     // Dragging the bar before pressing play moves the starting point.

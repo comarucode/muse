@@ -9,10 +9,10 @@ import 'package:muse/widgets.dart';
 import 'shp_test.dart' show TestPlayer, song;
 
 class PlaylistPlayer extends TestPlayer {
-  Object? origin;
+  String? origin;
 
   @override
-  Object? get playlistOrigin => origin;
+  String? get playlistOrigin => origin;
 }
 
 void main() {
@@ -47,14 +47,14 @@ void main() {
     expect(jump, findsNothing);
 
     player.on = true;
-    player.origin = ('own', id + 1);
+    player.origin = 'own:${id + 1}';
     player.notifyListeners();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump();
     expect(jump, findsNothing);
 
-    player.origin = ('own', id);
+    player.origin = 'own:$id';
     player.notifyListeners();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
@@ -76,9 +76,12 @@ void main() {
     await tester.pump();
     expect(jump, findsOneWidget);
     player.toggle();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump();
-    expect(jump, findsNothing);
+    await tester.pumpAndSettle();
+    expect(jump, findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Открыть'));
+    await tester.pumpAndSettle();
+    expect(jump, findsOneWidget);
   });
 }

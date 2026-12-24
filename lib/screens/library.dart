@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../heart.dart' show HeartMark;
 import '../accounts.dart';
 
@@ -726,15 +728,15 @@ class _PlaylistPageState extends State<_PlaylistPage> {
     final p = widget.playlist;
     final own = widget.own;
     final entry = widget.entry;
-    final Object origin = own != null
-        ? ('own', own)
+    final origin = own != null
+        ? 'own:$own'
         : entry != null
-        ? ('entry', entry.source, entry.id)
+        ? 'entry:${entry.source.name}:${entry.id}'
         : p.title == 'Любимое' && p.author == 'ваше'
         ? 'favorites'
-        : p;
+        : 'catalog:${jsonEncode([p.title, p.author])}';
     final extent = max(68.0, MediaQuery.textScalerOf(context).scale(32) + 22);
-    final index = player.playing && player.playlistOrigin == origin
+    final index = player.playlistOrigin == origin
         ? p.tracks.indexWhere((t) => t.id == player.current.id)
         : -1;
 

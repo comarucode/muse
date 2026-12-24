@@ -545,15 +545,15 @@ class Player extends ChangeNotifier {
     skip(1);
   }
 
-  Object? _playlistOrigin;
-  Object? get playlistOrigin => _playlistOrigin;
+  String? _playlistOrigin;
+  String? get playlistOrigin => _playlistOrigin;
 
   Future<void> play(
     Track track, [
     List<Track>? queue,
     Duration from = Duration.zero,
     bool asWave = false,
-    Object? playlistOrigin,
+    String? playlistOrigin,
   ]) async {
     if (track.locked) return;
     if (Downloads.instance.offline &&
@@ -1120,6 +1120,7 @@ class Player extends ChangeNotifier {
       'shuffle': shuffle,
       'repeat': repeat,
       'wave': wave,
+      'playlistOrigin': _playlistOrigin,
     });
   }
 
@@ -1143,6 +1144,8 @@ class Player extends ChangeNotifier {
       shuffle = saved['shuffle'] == true;
       repeat = saved['repeat'] == true;
       wave = saved['wave'] == true;
+      final origin = saved['playlistOrigin'];
+      _playlistOrigin = !wave && origin is String ? origin : null;
     } catch (e) {
       debugPrint('muse: cannot restore the session: $e');
     }
