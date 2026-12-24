@@ -1136,9 +1136,11 @@ class Player extends ChangeNotifier {
       } else {
         queue[i] = current;
       }
+      final position = saved['position'];
+      if (position is! int) return;
       _queue = queue;
       _current = current;
-      _startAt = Duration(milliseconds: saved['position'] as int);
+      _startAt = Duration(milliseconds: max(0, position));
       final speed = saved['rate'];
       if (speed is num && rates.contains(speed)) _rate = speed.toDouble();
       shuffle = saved['shuffle'] == true;

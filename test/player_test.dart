@@ -61,8 +61,13 @@ void main() {
     player.seek(0.5);
     expect(player.position, const Duration(seconds: 100));
     // Garbage is ignored.
-    player.restore({'queue': 5});
+    player.restore({
+      'queue': [track(1).toJson()],
+      'current': track(1).toJson(),
+      'position': 'invalid',
+    });
     expect(player.current.title, 'Song 2');
+    expect(player.playlistOrigin, 'own:42');
     player.dispose();
   });
 

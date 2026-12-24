@@ -59,7 +59,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 650));
     expect(find.byType(Orb), findsOneWidget);
-    expect(find.text('2 preview'), findsOneWidget);
+    expect(find.text('1.1'), findsOneWidget);
     final card = find.byType(Image);
     expect(card, findsOneWidget);
     expect(t.getSize(card).aspectRatio, closeTo(16 / 9, .001));

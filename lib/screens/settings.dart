@@ -261,7 +261,7 @@ class _About extends StatelessWidget {
                   SizedBox.square(dimension: side, child: const Orb()),
                   Text('Muse', style: type(38, weight: 800, spacing: -1.6)),
                   const SizedBox(height: 4),
-                  Text('2 preview', style: type(16, weight: 500, color: dim)),
+                  Text('1.1', style: type(16, weight: 500, color: dim)),
                   const SizedBox(height: 26),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
