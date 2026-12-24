@@ -4,6 +4,7 @@ import '../accounts.dart';
 import 'dart:async';
 
 import '../store.dart';
+import '../shell.dart' show MiniPlayerIsland;
 import '../downloads.dart';
 import 'import_flow.dart';
 import 'download_ui.dart';
@@ -698,16 +699,64 @@ class _EntryViewState extends State<_EntryView> {
   }
 }
 
-class _PlaylistPage extends StatelessWidget {
+class _PlaylistPage extends StatefulWidget {
   const _PlaylistPage(this.playlist, {this.own, this.entry});
   final MusicEntry? entry;
   final Playlist playlist;
   final int? own;
 
   @override
+  State<_PlaylistPage> createState() => _PlaylistPageState();
+}
+
+class _PlaylistPageState extends State<_PlaylistPage> {
+  final scroll = ScrollController();
+  final header = GlobalKey();
+  bool showJump = false;
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final player = PlayerScope.of(context);
-    final p = playlist;
+    final p = widget.playlist;
+    final own = widget.own;
+    final entry = widget.entry;
+    final Object origin = own != null
+        ? ('own', own)
+        : entry != null
+        ? ('entry', entry.source, entry.id)
+        : p.title == 'Любимое' && p.author == 'ваше'
+        ? 'favorites'
+        : p;
+    final extent = max(68.0, MediaQuery.textScalerOf(context).scale(32) + 22);
+    final index = player.playing && player.playlistOrigin == origin
+        ? p.tracks.indexWhere((t) => t.id == player.current.id)
+        : -1;
+
+    double? trackOffset() {
+      final box = header.currentContext?.findRenderObject();
+      if (index < 0 || box is! RenderBox || !box.hasSize) return null;
+      return box.size.height + index * extent;
+    }
+
+    void updateVisibility() {
+      if (!mounted || !scroll.hasClients) return;
+      final top = trackOffset();
+      final position = scroll.position;
+      final next =
+          top != null &&
+          (top + extent <= position.pixels ||
+              top >= position.pixels + position.viewportDimension);
+      if (next != showJump) setState(() => showJump = next);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => updateVisibility());
+
     final downloads = Downloads.instance;
     final playable = p.tracks
         .where(
@@ -726,210 +775,288 @@ class _PlaylistPage extends StatelessWidget {
       player.play(
         shuffle ? playable[Random().nextInt(playable.length)] : playable.first,
         playable,
+        Duration.zero,
+        false,
+        origin,
       );
     }
 
     return Scaffold(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: const MiniPlayerIsland(),
+      ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom + 40,
-          ),
+        child: Stack(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Semantics(
-                    button: true,
-                    label: 'Назад',
-                    child: Pressable(
-                      depth: 0.16,
-                      onTap: () => Navigator.pop(context),
-                      child: SizedBox.square(
-                        dimension: 52,
-                        child: MIcon(
-                          CupertinoIcons.chevron_left,
-                          size: 22,
-                          color: white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (p.tracks.isNotEmpty)
-                        Tooltip(
-                          message: 'Поделиться',
-                          excludeFromSemantics: true,
-                          child: Semantics(
-                            button: true,
-                            label: 'Поделиться',
-                            child: Pressable(
-                              depth: 0.16,
-                              onTap: () =>
-                                  showSharePlaylist(context, p.title, p.tracks),
-                              child: SizedBox.square(
-                                dimension: 44,
-                                child: MIcon(
-                                  CupertinoIcons.share,
-                                  size: 21,
-                                  color: dim,
+            NotificationListener<ScrollNotification>(
+              onNotification: (_) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => updateVisibility(),
+                );
+                return false;
+              },
+              child: CustomScrollView(
+                controller: scroll,
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      key: header,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: Semantics(
+                                button: true,
+                                label: 'Назад',
+                                child: Pressable(
+                                  depth: 0.16,
+                                  onTap: () => Navigator.pop(context),
+                                  child: SizedBox.square(
+                                    dimension: 52,
+                                    child: MIcon(
+                                      CupertinoIcons.chevron_left,
+                                      size: 22,
+                                      color: white,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
+                            Flexible(
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 12),
+                                child: Wrap(
+                                  alignment: WrapAlignment.end,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (p.tracks.isNotEmpty)
+                                      Tooltip(
+                                        message: 'Поделиться',
+                                        excludeFromSemantics: true,
+                                        child: Semantics(
+                                          button: true,
+                                          label: 'Поделиться',
+                                          child: Pressable(
+                                            depth: 0.16,
+                                            onTap: () => showSharePlaylist(
+                                              context,
+                                              p.title,
+                                              p.tracks,
+                                            ),
+                                            child: SizedBox.square(
+                                              dimension: 44,
+                                              child: MIcon(
+                                                CupertinoIcons.share,
+                                                size: 21,
+                                                color: dim,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    if (own != null) ...[
+                                      TextButton(
+                                        onPressed: () async {
+                                          final name = await askName(
+                                            context,
+                                            p.title,
+                                          );
+                                          if (name != null) {
+                                            Playlists.instance.rename(
+                                              own,
+                                              name,
+                                            );
+                                          }
+                                        },
+                                        child: Text(
+                                          'Переименовать',
+                                          style: type(14, color: dim),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () async {
+                                          final navigator = Navigator.of(
+                                            context,
+                                          );
+                                          final id = own;
+                                          final sure = await confirm(
+                                            context,
+                                            'Удалить плейлист «${p.title}»?',
+                                            'Удалить',
+                                          );
+                                          if (!sure) return;
+                                          // Leave first, then remove, so the page does not
+                                          // change while it slides away.
+                                          navigator.pop();
+                                          Playlists.instance.delete(id);
+                                        },
+                                        child: Text(
+                                          'Удалить',
+                                          style: type(14, color: dim),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Reveal(
+                          index: 0,
+                          child: Center(
+                            child: entry == null
+                                ? Mosaic(p.tracks, size: side, radius: 26)
+                                : Cover(
+                                    CoverStyle.vinyl,
+                                    seed: entry.id.hashCode,
+                                    art: entry.art,
+                                    size: side,
+                                    radius: entry.artist ? side / 2 : 26,
+                                  ),
                           ),
                         ),
-                      if (own != null) ...[
-                        TextButton(
-                          onPressed: () async {
-                            final name = await askName(context, p.title);
-                            if (name != null) {
-                              Playlists.instance.rename(own!, name);
-                            }
-                          },
-                          child: Text(
-                            'Переименовать',
-                            style: type(14, color: dim),
+                        Reveal(
+                          index: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
+                            child: Column(
+                              children: [
+                                Text(
+                                  p.title,
+                                  textAlign: TextAlign.center,
+                                  style: type(30, weight: 800, spacing: -1),
+                                ),
+                                const SizedBox(height: 6),
+                                ListenableBuilder(
+                                  listenable: downloads,
+                                  builder: (context, _) {
+                                    final items = p.tracks.where(
+                                      (t) => t.live && !t.locked,
+                                    );
+                                    final busy = items.any(
+                                      (t) => downloads.queue.containsKey(t.id),
+                                    );
+                                    final done = items
+                                        .where(
+                                          (t) =>
+                                              downloads.saved.containsKey(t.id),
+                                        )
+                                        .length;
+                                    final state =
+                                        downloads.paused ||
+                                            downloads.offline ||
+                                            downloads.missing
+                                        ? 'Пауза'
+                                        : 'Скачивание';
+                                    return AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
+                                      child: Text(
+                                        busy
+                                            ? '$state  ·  $done из ${items.length}'
+                                            : '${p.author == 'ты' ? 'Ваш плейлист' : p.author}  ·  '
+                                                  '${_tracks(p.tracks.length)}  ·  $minutes мин',
+                                        key: ValueKey(busy),
+                                        textAlign: TextAlign.center,
+                                        style: type(
+                                          13.5,
+                                          color: dim,
+                                          tabular: true,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: () async {
-                            final navigator = Navigator.of(context);
-                            final id = own!;
-                            final sure = await confirm(
-                              context,
-                              'Удалить плейлист «${p.title}»?',
-                              'Удалить',
-                            );
-                            if (!sure) return;
-                            // Leave first, then remove, so the page does not
-                            // change while it slides away.
-                            navigator.pop();
-                            Playlists.instance.delete(id);
-                          },
-                          child: Text('Удалить', style: type(14, color: dim)),
+                        Reveal(
+                          index: 2,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 23, 20, 20),
+                            child: PlaylistControls(
+                              tracks: p.tracks,
+                              enabled: playable.isNotEmpty,
+                              start: start,
+                            ),
+                          ),
                         ),
+                        if (p.tracks.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+                            child: Text(
+                              'Подержите палец на любом треке и выберите «В плейлист».',
+                              textAlign: TextAlign.center,
+                              style: type(14.5, color: dim, height: 1.4),
+                            ),
+                          ),
                       ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Reveal(
-              index: 0,
-              child: Center(
-                child: entry == null
-                    ? Mosaic(p.tracks, size: side, radius: 26)
-                    : Cover(
-                        CoverStyle.vinyl,
-                        seed: entry!.id.hashCode,
-                        art: entry!.art,
-                        size: side,
-                        radius: entry!.artist ? side / 2 : 26,
-                      ),
-              ),
-            ),
-            Reveal(
-              index: 1,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
-                child: Column(
-                  children: [
-                    Text(
-                      p.title,
-                      textAlign: TextAlign.center,
-                      style: type(30, weight: 800, spacing: -1),
                     ),
-                    const SizedBox(height: 6),
-                    ListenableBuilder(
-                      listenable: downloads,
-                      builder: (context, _) {
-                        final items = p.tracks.where(
-                          (t) => t.live && !t.locked,
-                        );
-                        final busy = items.any(
-                          (t) => downloads.queue.containsKey(t.id),
-                        );
-                        final done = items
-                            .where((t) => downloads.saved.containsKey(t.id))
-                            .length;
-                        final state =
-                            downloads.paused ||
-                                downloads.offline ||
-                                downloads.missing
-                            ? 'Пауза'
-                            : 'Скачивание';
-                        return AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
+                  ),
+                  SliverFixedExtentList.builder(
+                    itemExtent: extent,
+                    itemCount: p.tracks.length,
+                    itemBuilder: (context, i) {
+                      final t = p.tracks[i];
+                      final row = TrackRow(
+                        t,
+                        queue: playable,
+                        playlistOrigin: origin,
+                        index: 3 + min(i, 8),
+                      );
+                      if (own == null)
+                        return KeyedSubtree(key: ValueKey(t.id), child: row);
+                      return Dismissible(
+                        key: ValueKey(t.id),
+                        direction: DismissDirection.endToStart,
+                        onDismissed: (_) => Playlists.instance.flip(own, t),
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
                           child: Text(
-                            busy
-                                ? '$state  ·  $done из ${items.length}'
-                                : '${p.author == 'ты' ? 'Ваш плейлист' : p.author}  ·  '
-                                      '${_tracks(p.tracks.length)}  ·  $minutes мин',
-                            key: ValueKey(busy),
-                            textAlign: TextAlign.center,
-                            style: type(13.5, color: dim, tabular: true),
+                            'Убрать',
+                            style: type(14, weight: 600, color: dim),
                           ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Reveal(
-              index: 2,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 23, 20, 20),
-                child: PlaylistControls(
-                  tracks: p.tracks,
-                  enabled: playable.isNotEmpty,
-                  start: start,
-                ),
-              ),
-            ),
-            if (p.tracks.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
-                child: Text(
-                  'Подержите палец на любом треке и выберите «В плейлист».',
-                  textAlign: TextAlign.center,
-                  style: type(14.5, color: dim, height: 1.4),
-                ),
-              ),
-            for (final (i, t) in p.tracks.indexed)
-              if (own == null)
-                TrackRow(
-                  t,
-                  key: ValueKey(t.id),
-                  queue: p.tracks,
-                  index: 3 + min(i, 8),
-                )
-              else
-                // Own playlist: swipe a song out of it.
-                Dismissible(
-                  key: ValueKey(t.id),
-                  direction: DismissDirection.endToStart,
-                  onDismissed: (_) => Playlists.instance.flip(own!, t),
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 24),
-                    child: Text(
-                      'Убрать',
-                      style: type(14, weight: 600, color: dim),
-                    ),
+                        ),
+                        child: row,
+                      );
+                    },
                   ),
-                  child: TrackRow(t, queue: playable, index: 3 + min(i, 8)),
+                ],
+              ),
+            ),
+            if (showJump && index >= 0)
+              Positioned(
+                right: 16,
+                bottom: 12,
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(CupertinoIcons.location, size: 17),
+                  label: const Text('Где играет?'),
+                  onPressed: () {
+                    final top = trackOffset();
+                    if (top == null || !scroll.hasClients) return;
+                    final pos = scroll.position;
+                    scroll.animateTo(
+                      (top - (pos.viewportDimension - extent) / 2).clamp(
+                        pos.minScrollExtent,
+                        pos.maxScrollExtent,
+                      ),
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                    );
+                  },
                 ),
+              ),
           ],
         ),
       ),

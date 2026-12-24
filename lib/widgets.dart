@@ -166,7 +166,14 @@ class _PageScaffoldState extends State<PageScaffold> {
 }
 
 class TrackRow extends StatelessWidget {
-  const TrackRow(this.track, {super.key, required this.queue, this.index = 99});
+  const TrackRow(
+    this.track, {
+    super.key,
+    required this.queue,
+    this.index = 99,
+    this.playlistOrigin,
+  });
+  final Object? playlistOrigin;
   final Track track;
   final List<Track> queue;
   final int index;
@@ -185,12 +192,16 @@ class TrackRow extends StatelessWidget {
           }
           Haptics.selectionClick();
           // The song already on: show it rather than start it over.
-          if (active && player.started && !player.failed) {
+          if (active &&
+              player.started &&
+              !player.failed &&
+              (playlistOrigin == null ||
+                  player.playlistOrigin == playlistOrigin)) {
             if (!player.playing) player.toggle();
             Navigator.of(context).push(nowPlayingRoute());
             return;
           }
-          player.play(track, queue);
+          player.play(track, queue, Duration.zero, false, playlistOrigin);
         },
         onLongPress: track.locked
             ? null

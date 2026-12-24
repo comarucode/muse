@@ -255,6 +255,7 @@ class Player extends ChangeNotifier {
     repeat = false;
     wave = true;
     _radio = true;
+    _playlistOrigin = null;
     _queue = [_current];
     notifyListeners();
     await _extend();
@@ -544,11 +545,15 @@ class Player extends ChangeNotifier {
     skip(1);
   }
 
+  Object? _playlistOrigin;
+  Object? get playlistOrigin => _playlistOrigin;
+
   Future<void> play(
     Track track, [
     List<Track>? queue,
     Duration from = Duration.zero,
     bool asWave = false,
+    Object? playlistOrigin,
   ]) async {
     if (track.locked) return;
     if (Downloads.instance.offline &&
@@ -576,6 +581,7 @@ class Player extends ChangeNotifier {
     if (queue != null) wave = asWave;
     // A copy: playlists on screen must not change when the queue does.
     if (queue != null) {
+      _playlistOrigin = playlistOrigin;
       _queue = [...queue];
       _heard.clear();
     }

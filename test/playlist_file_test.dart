@@ -65,6 +65,7 @@ class Recorder extends TestPlayer {
     List<Track>? queue,
     Duration from = Duration.zero,
     bool asWave = false,
+    Object? playlistOrigin,
   ]) async {
     played = track;
     given = queue;

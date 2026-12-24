@@ -258,24 +258,31 @@ class _Dock extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      switch (Skin.i.player.mini) {
-        MiniStyle.card => _island(24, const MiniPlayer()),
-        MiniStyle.pill => _island(31, const MiniPlayer()),
-        MiniStyle.flat => DecoratedBox(
-          decoration: ShapeDecoration(
-            color: panel,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(Skin.i.radius(12)),
-              side: BorderSide(color: hairline),
-            ),
-          ),
-          child: const MiniPlayer(),
-        ),
-      },
+      const MiniPlayerIsland(),
       const SizedBox(height: 10),
       _island(29, _TabBar(index, onSelect)),
     ],
   );
+}
+
+class MiniPlayerIsland extends StatelessWidget {
+  const MiniPlayerIsland({super.key});
+
+  @override
+  Widget build(BuildContext context) => switch (Skin.i.player.mini) {
+    MiniStyle.card => _Dock._island(24, const MiniPlayer()),
+    MiniStyle.pill => _Dock._island(31, const MiniPlayer()),
+    MiniStyle.flat => DecoratedBox(
+      decoration: ShapeDecoration(
+        color: panel,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(Skin.i.radius(12)),
+          side: BorderSide(color: hairline),
+        ),
+      ),
+      child: const MiniPlayer(),
+    ),
+  };
 }
 
 class MiniPlayer extends StatelessWidget {
