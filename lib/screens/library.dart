@@ -1039,7 +1039,14 @@ class _PlaylistPageState extends State<_PlaylistPage> {
               Positioned(
                 right: 16,
                 bottom: 12,
-                child: FilledButton.tonalIcon(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: onAccent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Skin.i.radius(30)),
+                    ),
+                  ),
                   icon: const Icon(CupertinoIcons.location, size: 17),
                   label: const Text('Где играет?'),
                   onPressed: () {
